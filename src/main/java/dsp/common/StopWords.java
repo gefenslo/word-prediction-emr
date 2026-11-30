@@ -1,11 +1,8 @@
 package dsp.common;
 
-import org.apache.hadoop.conf.Configuration;
-import org.apache.hadoop.fs.FileSystem;
-import org.apache.hadoop.fs.Path;
-
 import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
@@ -16,23 +13,24 @@ import java.util.Set;
  * Memory assumption: the list is a few hundred words, so a HashSet fits easily.
  */
 public class StopWords {
-    public static final String CONF_KEY = "stopwords.path";
+    /** Packed into the jar by Maven (see pom.xml), from resources/. */
+    private static final String RESOURCE = "/eng-stopwords.txt";
 
     private final Set<String> words = new HashSet<>();
 
-    public static StopWords load(Configuration conf) throws IOException {
+    /** Fails if the list is missing or empty, so a job never runs without filtering. */
+    public static StopWords load() throws IOException {
         StopWords sw = new StopWords();
-        String path = conf.get(CONF_KEY);
-        if (path == null) return sw; // no list given: filter nothing
-        Path p = new Path(path);
-        FileSystem fs = p.getFileSystem(conf);
-        try (BufferedReader r = new BufferedReader(new InputStreamReader(fs.open(p), StandardCharsets.UTF_8))) {
+        try (InputStream in = StopWords.class.getResourceAsStream(RESOURCE)) {
+            if (in == null) throw new IOException("Stop-word list not found in the jar: " + RESOURCE);
+            BufferedReader r = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
             String line;
             while ((line = r.readLine()) != null) {
                 line = line.trim().toLowerCase();
                 if (!line.isEmpty() && !line.startsWith("#")) sw.words.add(line);
             }
         }
+        if (sw.words.isEmpty()) throw new IOException("Stop-word list is empty: " + RESOURCE);
         return sw;
     }
 

@@ -35,6 +35,15 @@
   </dependencies>
 
   <build>
+    <resources>
+      <!-- Packed into the jar; StopWords reads it from there -->
+      <resource>
+        <directory>resources</directory>
+        <includes>
+          <include>eng-stopwords.txt</include>
+        </includes>
+      </resource>
+    </resources>
     <plugins>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>

@@ -40,7 +40,7 @@ src/main/java/dsp/
   pairs/               Step1-3, pairs style
   stripes/             Step1-3, stripes style
   sort/                Step4, shared
-resources/stopwords.txt   replace with the list from the assignment archive
+resources/eng-stopwords.txt   stop-word list, packed into the jar (rebuild after changing it)
 sample/sample-3gram.txt   tiny fake corpus for local tests
 ```
 
@@ -56,7 +56,7 @@ Plain-text input instead of the real SequenceFiles:
 
 ```
 hadoop jar target/dsp-ass2-1.0.jar dsp.pairs.Step1Count \
-  -D input.format=text -D stopwords.path=resources/stopwords.txt \
+  -D input.format=text \
   sample/sample-3gram.txt out/step1
 ```
 
@@ -65,7 +65,7 @@ hadoop jar target/dsp-ass2-1.0.jar dsp.pairs.Step1Count \
 ## Run on EMR
 
 1. `aws configure` on your computer (keys stay in `~/.aws/credentials` — never commit them).
-2. Create a bucket; upload `target/dsp-ass2-1.0.jar` to `<bucket>/jars/` and `stopwords.txt` to `<bucket>/resources/`.
+2. Create a bucket; upload `target/dsp-ass2-1.0.jar` to `<bucket>/jars/` (the stop-word list is inside it).
 3. `aws emr create-default-roles` (once).
 4. Run `dsp.Launcher pairs s3://<bucket>` (or `stripes`).
 5. **Test on a small input first. Terminate the cluster and clean up S3 when done.**

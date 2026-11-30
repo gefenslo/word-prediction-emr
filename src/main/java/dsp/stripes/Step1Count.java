@@ -33,7 +33,7 @@ public class Step1Count {
 
         @Override
         protected void setup(Context context) throws IOException {
-            stopWords = StopWords.load(context.getConfiguration());
+            stopWords = StopWords.load();
         }
 
         @Override
