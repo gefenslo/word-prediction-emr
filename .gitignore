@@ -1,0 +1,22 @@
+target/
+*.class
+*.jar
+out/
+output/
+logs/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+
+# Secrets: never commit AWS keys
+credentials
+*.properties
+!log4j.properties
+.aws/
+
+.DS_Store

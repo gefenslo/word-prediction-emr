@@ -1,0 +1,12 @@
+black coffee strong	1987	14	12	9
+black coffee strong	1990	3	3	2
+black coffee strong	1995	7	6	5
+black coffee hot	1988	2	2	2
+black coffee hot	2001	1	1	1
+black coffee bitter	1992	4	4	3
+black coffee bitter	1999	2	2	2
+the black coffee	1990	50	40	30
+of black coffee	1991	30	25	20
+working table green	1985	6	5	4
+working table green	2000	1	1	1
+working table wooden	1993	3	3	2

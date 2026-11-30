@@ -1,0 +1,11 @@
+# Replace this file with the English stop-word list from the assignment archive.
+# One word per line. Lines starting with # are ignored.
+# A few common ones so local tests filter something:
+the
+of
+and
+a
+to
+in
+is
+it
