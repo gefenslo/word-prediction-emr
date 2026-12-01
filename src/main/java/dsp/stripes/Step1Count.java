@@ -1,6 +1,7 @@
 package dsp.stripes;
 
 import dsp.common.Counters;
+import dsp.common.CountMetadata;
 import dsp.common.Jobs;
 import dsp.common.NgramLine;
 import dsp.common.StopWords;
@@ -136,7 +137,7 @@ public class Step1Count {
         job.setOutputValueClass(Text.class);
         boolean success = job.waitForCompletion(true);
         if (success) {
-            System.out.println("N_TOTAL=" + job.getCounters().findCounter(Counters.N_TOTAL).getValue());
+            System.out.println("N_TOTAL=" + CountMetadata.write(job, paths[1]));
         }
         System.exit(success ? 0 : 1);
     }
