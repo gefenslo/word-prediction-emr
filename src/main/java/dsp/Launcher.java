@@ -7,6 +7,7 @@ import com.amazonaws.services.elasticmapreduce.AmazonElasticMapReduceClientBuild
 import com.amazonaws.services.elasticmapreduce.model.*;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,7 +30,8 @@ public class Launcher {
                 && !"count-benchmark".equals(args[0]))) {
             throw new IllegalArgumentException("Usage: Launcher <pairs|stripes|count-benchmark> "
                     + "<s3://bucket> [--dry-run|--submit] [--input <path>] "
-                    + "[--input-format text|sequence] [--subnet-id <id>] [--instance-type <type>]");
+                    + "[--input-format text|sequence] [--subnet-id <id>] [--instance-type <type>] "
+                    + "[--sample-records <positive-long> --sample-splits <positive-int>]");
         }
         String style = args[0];
         String bucket = args[1].replaceAll("/+$", "");
@@ -43,6 +45,8 @@ public class Launcher {
         String inputFormat = "sequence";
         String subnet = null;
         String instanceType = "m4.large";
+        Long sampleRecords = null;
+        Integer sampleSplits = null;
         for (int i = 2; i < args.length; i++) {
             if ("--submit".equals(args[i]) || "--dry-run".equals(args[i])) {
                 if (action != null && !action.equals(args[i])) {
@@ -58,7 +62,15 @@ public class Launcher {
             else if ("--input-format".equals(args[i]) && i + 1 < args.length) inputFormat = args[++i];
             else if ("--subnet-id".equals(args[i]) && i + 1 < args.length) subnet = args[++i];
             else if ("--instance-type".equals(args[i]) && i + 1 < args.length) instanceType = args[++i];
+            else if ("--sample-records".equals(args[i]) && i + 1 < args.length)
+                sampleRecords = Long.valueOf(args[++i]);
+            else if ("--sample-splits".equals(args[i]) && i + 1 < args.length)
+                sampleSplits = Integer.valueOf(args[++i]);
             else throw new IllegalArgumentException("Unknown or incomplete option: " + args[i]);
+        }
+        if ((sampleRecords == null) != (sampleSplits == null)
+                || (sampleRecords != null && (sampleRecords <= 0 || sampleSplits <= 0))) {
+            throw new IllegalArgumentException("Provide both --sample-records and --sample-splits with positive values");
         }
         boolean benchmark = "count-benchmark".equals(style);
         if (benchmark && !inputSpecified) {
@@ -100,6 +112,19 @@ public class Launcher {
             steps.add(step("step4-sort", jar, "dsp.sort.Step4Sort", out + "/step3", out + "/final"));
         }
 
+        if (sampleRecords != null) {
+            for (StepConfig config : steps) {
+                HadoopJarStepConfig command = config.getHadoopJarStep();
+                if (command.getMainClass().endsWith(".Step1Count")) {
+                    List<String> boundedArgs = new ArrayList<>(Arrays.asList(
+                            "-Dsample.record.limit=" + sampleRecords,
+                            "-Dsample.split.limit=" + sampleSplits));
+                    boundedArgs.addAll(command.getArgs());
+                    command.setArgs(boundedArgs);
+                }
+            }
+        }
+
         JobFlowInstancesConfig instances = new JobFlowInstancesConfig()
                 .withInstanceCount(2)                 // start small: every run costs money
                 .withMasterInstanceType(instanceType)
@@ -124,6 +149,8 @@ public class Launcher {
             System.out.println("DRY_RUN=true");
             System.out.println("OUTPUT_ROOT=" + out);
             System.out.println("LOG_ROOT=" + bucket + "/logs/" + runId);
+            System.out.println("SAMPLE_RECORDS_PER_SPLIT=" + (sampleRecords == null ? "unlimited" : sampleRecords));
+            System.out.println("SAMPLE_SPLITS=" + (sampleSplits == null ? "unlimited" : sampleSplits));
             System.out.println("RELEASE=" + request.getReleaseLabel());
             System.out.println("INSTANCE_COUNT=" + request.getInstances().getInstanceCount());
             System.out.println("INSTANCE_TYPE=" + request.getInstances().getMasterInstanceType());
