@@ -1,0 +1,139 @@
+{
+  "archive": "emr-count-results-7528b5fb.zip",
+  "archive_sha256": "c864185d15502afc776ddc86910f0285d30ee023628e37e010a962d45addd48d",
+  "cluster_id": "j-02293652H8465IET3UD0",
+  "source_commit": "53c5097",
+  "output_root": "s3://word-prediction-shilat-20261202/output/count-benchmark/7528b5fb-34e9-43ce-833c-566c17fb3139",
+  "expected_total": 43,
+  "expected_trigrams": 5,
+  "runs": [
+    {
+      "configuration": "pairs-without-combiner",
+      "checks_passed": true,
+      "N_TOTAL": 43,
+      "output_records": 5,
+      "output_bytes": 119,
+      "canonical_output_sha256": "575d44f7fa72448b9ef41da7bc70170e9bc473ee2cef2ef87bbd9d55a4ed6c15",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 12,
+        "MAP_OUTPUT_RECORDS": 10,
+        "MAP_OUTPUT_BYTES": 236,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 152,
+        "COMBINE_INPUT_RECORDS": 0,
+        "COMBINE_OUTPUT_RECORDS": 0,
+        "REDUCE_INPUT_GROUPS": 5,
+        "REDUCE_SHUFFLE_BYTES": 152,
+        "REDUCE_INPUT_RECORDS": 10,
+        "REDUCE_OUTPUT_RECORDS": 5,
+        "FAILED_SHUFFLE": 0,
+        "SPILLED_RECORDS": 20
+      },
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      },
+      "success_marker_present": true,
+      "counters_sha256": "d9e941630eb31882f06da3980573f279bba77508aa8bb53992c3a3f5f2ebfe92"
+    },
+    {
+      "configuration": "pairs-with-combiner",
+      "checks_passed": true,
+      "N_TOTAL": 43,
+      "output_records": 5,
+      "output_bytes": 119,
+      "canonical_output_sha256": "575d44f7fa72448b9ef41da7bc70170e9bc473ee2cef2ef87bbd9d55a4ed6c15",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 12,
+        "MAP_OUTPUT_RECORDS": 10,
+        "MAP_OUTPUT_BYTES": 236,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 119,
+        "COMBINE_INPUT_RECORDS": 10,
+        "COMBINE_OUTPUT_RECORDS": 5,
+        "REDUCE_INPUT_GROUPS": 5,
+        "REDUCE_SHUFFLE_BYTES": 119,
+        "REDUCE_INPUT_RECORDS": 5,
+        "REDUCE_OUTPUT_RECORDS": 5,
+        "FAILED_SHUFFLE": 0,
+        "SPILLED_RECORDS": 10
+      },
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      },
+      "success_marker_present": true,
+      "counters_sha256": "18dc3bae46f6e858c1767f262f3d7c62578c9b1bf2ce7345d0043a5b2b028287"
+    },
+    {
+      "configuration": "stripes-without-combiner",
+      "checks_passed": true,
+      "N_TOTAL": 43,
+      "output_records": 5,
+      "output_bytes": 119,
+      "canonical_output_sha256": "575d44f7fa72448b9ef41da7bc70170e9bc473ee2cef2ef87bbd9d55a4ed6c15",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 12,
+        "MAP_OUTPUT_RECORDS": 10,
+        "MAP_OUTPUT_BYTES": 306,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 163,
+        "COMBINE_INPUT_RECORDS": 0,
+        "COMBINE_OUTPUT_RECORDS": 0,
+        "REDUCE_INPUT_GROUPS": 2,
+        "REDUCE_SHUFFLE_BYTES": 163,
+        "REDUCE_INPUT_RECORDS": 10,
+        "REDUCE_OUTPUT_RECORDS": 5,
+        "FAILED_SHUFFLE": 0,
+        "SPILLED_RECORDS": 20
+      },
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      },
+      "success_marker_present": true,
+      "counters_sha256": "7cee6249093618c2454e6fd9173f6a2f059fc04be744d4d65e98daddb846f222"
+    },
+    {
+      "configuration": "stripes-with-combiner",
+      "checks_passed": true,
+      "N_TOTAL": 43,
+      "output_records": 5,
+      "output_bytes": 119,
+      "canonical_output_sha256": "575d44f7fa72448b9ef41da7bc70170e9bc473ee2cef2ef87bbd9d55a4ed6c15",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 12,
+        "MAP_OUTPUT_RECORDS": 10,
+        "MAP_OUTPUT_BYTES": 306,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 120,
+        "COMBINE_INPUT_RECORDS": 10,
+        "COMBINE_OUTPUT_RECORDS": 2,
+        "REDUCE_INPUT_GROUPS": 2,
+        "REDUCE_SHUFFLE_BYTES": 120,
+        "REDUCE_INPUT_RECORDS": 2,
+        "REDUCE_OUTPUT_RECORDS": 5,
+        "FAILED_SHUFFLE": 0,
+        "SPILLED_RECORDS": 4
+      },
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      },
+      "success_marker_present": true,
+      "counters_sha256": "7f60ff178e73c8be7b53c199a68602156f459a97116f27c93bdb00c68418d54d"
+    }
+  ]
+}
