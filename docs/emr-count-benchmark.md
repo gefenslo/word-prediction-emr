@@ -34,6 +34,43 @@ sequence-file input instead, select `--input-format sequence`.
 
 Dry run is the default. It does not construct an AWS client or submit a cluster.
 
+## Check the real corpus with bounded input
+
+The assignment corpus is one S3 object named `3gram/data`, without a trailing
+slash. Its observed size is 122,328,606,063 bytes. Its inspected header is a
+version 6 SequenceFile with `LongWritable` keys, `Text` values, and block
+compression using `com.hadoop.compression.lzo.LzoCodec`. A byte-range download
+of its header identifies the format; a truncated compressed file is not a
+usable sample. Validate the LZO reader on EMR before processing the full corpus.
+
+```powershell
+$launcherClasspath = ".\target\classes;" + (Get-Content ".\target\classpath-windows.txt" -Raw -Encoding UTF8).Trim()
+java -cp $launcherClasspath dsp.Launcher count-benchmark s3://YOUR-BUCKET --input s3://datasets.elasticmapreduce/ngrams/books/20090715/eng-us-all/3gram/data --input-format sequence --subnet-id YOUR-SUBNET-ID --sample-records 1000 --sample-splits 1 --dry-run
+```
+
+Both sample options must be positive and supplied together. The driver keeps
+only the first requested number of Hadoop input splits, and each task's record
+reader stops after the requested number of source records, including records
+later discarded by parsing or filtering. With the options above, each of the
+four configurations receives at most 1,000 records from one split. The limits
+are passed to all four Step 1 jobs and printed in the dry-run plan. They also
+work for the full pipeline modes, where they apply only to Step 1.
+
+The reader still uses Hadoop's standard text or SequenceFile reader. Codec
+buffers and compressed blocks can fetch more bytes than the returned records
+need; the options bound source record counts and task counts, not exact S3
+transfer bytes. No sample options means normal, unrestricted input processing.
+For direct Step 1 calls, the equivalent properties are
+`-Dsample.record.limit=1000 -Dsample.split.limit=1`.
+
+Inspect `_COUNTERS.tsv`: `MAP_INPUT_RECORDS` must be at most the product of the
+two limits. `MALFORMED_INPUT_LINES`, `NON_POSITIVE_INPUT_LINES` and
+`STOP_WORD_INPUT_LINES` diagnose records discarded by each filter; counters
+that never increment may be absent. Compare the four outputs and `_N_TOTAL`
+values. Do not expect the hand-written sample's `N_TOTAL=43` on this input.
+This prefix is a format check, not a random or representative corpus sample,
+and its counts must not be reported as full-corpus statistics.
+
 ## Run and collect results
 
 Replacing `--dry-run` with `--submit` launches one EMR cluster with a primary

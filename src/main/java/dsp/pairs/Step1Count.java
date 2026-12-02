@@ -53,7 +53,18 @@ public class Step1Count {
         protected void map(LongWritable key, Text value, Context context) throws IOException, InterruptedException {
             String rawLine = value.toString();
             NgramLine line = NgramLine.parse(rawLine);
-            if (line == null || line.count <= 0 || stopWords.containsAny(line.words)) return;
+            if (line == null) {
+                context.getCounter(Counters.MALFORMED_INPUT_LINES).increment(1);
+                return;
+            }
+            if (line.count <= 0) {
+                context.getCounter(Counters.NON_POSITIVE_INPUT_LINES).increment(1);
+                return;
+            }
+            if (stopWords.containsAny(line.words)) {
+                context.getCounter(Counters.STOP_WORD_INPUT_LINES).increment(1);
+                return;
+            }
 
             splitHash.update(splitSeed);
             splitHash.update((byte) 0);

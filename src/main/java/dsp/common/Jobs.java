@@ -27,7 +27,9 @@ public final class Jobs {
 
     /** Step 1 only: the Google dataset is SequenceFile (LongWritable, Text); local samples are plain text. */
     public static void setCorpusInput(Job job) {
-        if ("text".equals(job.getConfiguration().get(INPUT_FORMAT_KEY))) {
+        if (BoundedCorpusInputFormat.enabled(job.getConfiguration())) {
+            job.setInputFormatClass(BoundedCorpusInputFormat.class);
+        } else if ("text".equals(job.getConfiguration().get(INPUT_FORMAT_KEY))) {
             job.setInputFormatClass(TextInputFormat.class);
         } else {
             job.setInputFormatClass(SequenceFileInputFormat.class);
