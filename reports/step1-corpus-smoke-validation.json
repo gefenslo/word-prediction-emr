@@ -1,0 +1,362 @@
+{
+  "archive": "corpus-smoke-results-c3b188a8.zip",
+  "archive_sha256": "eb008598ee8a030e766a42c576b2e6eaa75b143a7c38981b8dea74d2b75ab1ea",
+  "all_checks_passed": true,
+  "date": "2026-12-02",
+  "source_commit": "17631d5",
+  "cluster_id": "j-02101032SR2EM3M7OAJO",
+  "terminal_status": {
+    "state": "TERMINATED",
+    "reason_code": "ALL_STEPS_COMPLETED",
+    "evidence": "AWS CLI output supplied by the user; not a file in the archive"
+  },
+  "input": "s3://datasets.elasticmapreduce/ngrams/books/20090715/eng-us-all/3gram/data",
+  "input_format": "SequenceFile<LongWritable,Text> with block LZO compression (header supplied by user)",
+  "sample_record_limit_per_split": 1000,
+  "sample_split_limit": 1,
+  "split_seed": "0",
+  "reducers_per_job": 1,
+  "output_root": "s3://word-prediction-shilat-20261202/output/count-benchmark/c3b188a8-c5cb-4d7a-9df5-85ca514bf685",
+  "canonical_output": [
+    {
+      "trigram": "! ! Better",
+      "r0": 25,
+      "r1": 16
+    },
+    {
+      "trigram": "! ! y",
+      "r0": 183,
+      "r1": 174
+    },
+    {
+      "trigram": "\"! \"\" Althea\"",
+      "r0": 183,
+      "r1": 182
+    },
+    {
+      "trigram": "\"! \"\" Amelia\"",
+      "r0": 621,
+      "r1": 475
+    },
+    {
+      "trigram": "\"! \"\" Angrily\"",
+      "r0": 229,
+      "r1": 212
+    },
+    {
+      "trigram": "\"! \"\" Authors\"",
+      "r0": 25,
+      "r1": 26
+    },
+    {
+      "trigram": "\"! \"\" BOTH\"",
+      "r0": 21,
+      "r1": 27
+    },
+    {
+      "trigram": "\"! \"\" Birds\"",
+      "r0": 51,
+      "r1": 70
+    },
+    {
+      "trigram": "\"! \"\" Campbell\"",
+      "r0": 384,
+      "r1": 369
+    },
+    {
+      "trigram": "\"! \"\" Carrie's\"",
+      "r0": 34,
+      "r1": 28
+    },
+    {
+      "trigram": "\"! \"\" Chantal\"",
+      "r0": 138,
+      "r1": 80
+    },
+    {
+      "trigram": "\"! \"\" Countless\"",
+      "r0": 43,
+      "r1": 36
+    },
+    {
+      "trigram": "\"! \"\" DON\"",
+      "r0": 20,
+      "r1": 38
+    }
+  ],
+  "runs": [
+    {
+      "configuration": "pairs-without-combiner",
+      "checks_passed": true,
+      "success_marker_present": true,
+      "N_TOTAL": 3690,
+      "r0_total": 1957,
+      "r1_total": 1733,
+      "output_records": 13,
+      "output_bytes": 264,
+      "output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "canonical_output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "counters_sha256": "b93c4357d0f3f93db45bf951bc45a80556664d96929fa703cb3f8a990e186d33",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 1000,
+        "MAP_OUTPUT_RECORDS": 799,
+        "MAP_OUTPUT_BYTES": 13460,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 2974,
+        "SPLIT_RAW_BYTES": 139,
+        "COMBINE_INPUT_RECORDS": 0,
+        "COMBINE_OUTPUT_RECORDS": 0,
+        "REDUCE_INPUT_GROUPS": 13,
+        "REDUCE_SHUFFLE_BYTES": 2974,
+        "REDUCE_INPUT_RECORDS": 799,
+        "REDUCE_OUTPUT_RECORDS": 13,
+        "SPILLED_RECORDS": 1598,
+        "SHUFFLED_MAPS": 1,
+        "FAILED_SHUFFLE": 0,
+        "MERGED_MAP_OUTPUTS": 1,
+        "GC_TIME_MILLIS": 1108,
+        "CPU_MILLISECONDS": 7020,
+        "PHYSICAL_MEMORY_BYTES": 1518006272,
+        "VIRTUAL_MEMORY_BYTES": 8003371008,
+        "COMMITTED_HEAP_BYTES": 1361051648
+      },
+      "job_counters": {
+        "TOTAL_LAUNCHED_MAPS": 1,
+        "TOTAL_LAUNCHED_REDUCES": 1,
+        "DATA_LOCAL_MAPS": 1,
+        "SLOTS_MILLIS_MAPS": 13876224,
+        "SLOTS_MILLIS_REDUCES": 24379392,
+        "MILLIS_MAPS": 9034,
+        "MILLIS_REDUCES": 7936,
+        "VCORES_MILLIS_MAPS": 9034,
+        "VCORES_MILLIS_REDUCES": 7936,
+        "MB_MILLIS_MAPS": 13876224,
+        "MB_MILLIS_REDUCES": 24379392
+      },
+      "filter_counters": {
+        "MALFORMED_INPUT_LINES": 0,
+        "NON_POSITIVE_INPUT_LINES": 0,
+        "STOP_WORD_INPUT_LINES": 201
+      },
+      "absent_zero_filter_counters": [
+        "MALFORMED_INPUT_LINES",
+        "NON_POSITIVE_INPUT_LINES"
+      ],
+      "reported_s3_bytes_read": 312730,
+      "reported_input_bytes_read": 312730,
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      }
+    },
+    {
+      "configuration": "pairs-with-combiner",
+      "checks_passed": true,
+      "success_marker_present": true,
+      "N_TOTAL": 3690,
+      "r0_total": 1957,
+      "r1_total": 1733,
+      "output_records": 13,
+      "output_bytes": 264,
+      "output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "canonical_output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "counters_sha256": "4917fb7e48bc99601ec06c1b1ca170e69d463819954d590f8b8b50bd69b24dd4",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 1000,
+        "MAP_OUTPUT_RECORDS": 799,
+        "MAP_OUTPUT_BYTES": 13460,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 267,
+        "SPLIT_RAW_BYTES": 139,
+        "COMBINE_INPUT_RECORDS": 799,
+        "COMBINE_OUTPUT_RECORDS": 13,
+        "REDUCE_INPUT_GROUPS": 13,
+        "REDUCE_SHUFFLE_BYTES": 267,
+        "REDUCE_INPUT_RECORDS": 13,
+        "REDUCE_OUTPUT_RECORDS": 13,
+        "SPILLED_RECORDS": 26,
+        "SHUFFLED_MAPS": 1,
+        "FAILED_SHUFFLE": 0,
+        "MERGED_MAP_OUTPUTS": 1,
+        "GC_TIME_MILLIS": 449,
+        "CPU_MILLISECONDS": 5040,
+        "PHYSICAL_MEMORY_BYTES": 1242853376,
+        "VIRTUAL_MEMORY_BYTES": 7996678144,
+        "COMMITTED_HEAP_BYTES": 1103626240
+      },
+      "job_counters": {
+        "TOTAL_LAUNCHED_MAPS": 1,
+        "TOTAL_LAUNCHED_REDUCES": 1,
+        "DATA_LOCAL_MAPS": 1,
+        "SLOTS_MILLIS_MAPS": 11142144,
+        "SLOTS_MILLIS_REDUCES": 24376320,
+        "MILLIS_MAPS": 7254,
+        "MILLIS_REDUCES": 7935,
+        "VCORES_MILLIS_MAPS": 7254,
+        "VCORES_MILLIS_REDUCES": 7935,
+        "MB_MILLIS_MAPS": 11142144,
+        "MB_MILLIS_REDUCES": 24376320
+      },
+      "filter_counters": {
+        "MALFORMED_INPUT_LINES": 0,
+        "NON_POSITIVE_INPUT_LINES": 0,
+        "STOP_WORD_INPUT_LINES": 201
+      },
+      "absent_zero_filter_counters": [
+        "MALFORMED_INPUT_LINES",
+        "NON_POSITIVE_INPUT_LINES"
+      ],
+      "reported_s3_bytes_read": 321784,
+      "reported_input_bytes_read": 321784,
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      }
+    },
+    {
+      "configuration": "stripes-without-combiner",
+      "checks_passed": true,
+      "success_marker_present": true,
+      "N_TOTAL": 3690,
+      "r0_total": 1957,
+      "r1_total": 1733,
+      "output_records": 13,
+      "output_bytes": 264,
+      "output_sha256": "cec1baee044e40694492df2f4de8ca3e097804339566c303b3c8665e5d0af7e4",
+      "canonical_output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "counters_sha256": "746f714da15b034a6853ab41a2c3f33203b37928d0715a5e7ac222401cd89387",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 1000,
+        "MAP_OUTPUT_RECORDS": 799,
+        "MAP_OUTPUT_BYTES": 19053,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 3067,
+        "SPLIT_RAW_BYTES": 139,
+        "COMBINE_INPUT_RECORDS": 0,
+        "COMBINE_OUTPUT_RECORDS": 0,
+        "REDUCE_INPUT_GROUPS": 2,
+        "REDUCE_SHUFFLE_BYTES": 3067,
+        "REDUCE_INPUT_RECORDS": 799,
+        "REDUCE_OUTPUT_RECORDS": 13,
+        "SPILLED_RECORDS": 1598,
+        "SHUFFLED_MAPS": 1,
+        "FAILED_SHUFFLE": 0,
+        "MERGED_MAP_OUTPUTS": 1,
+        "GC_TIME_MILLIS": 1467,
+        "CPU_MILLISECONDS": 5850,
+        "PHYSICAL_MEMORY_BYTES": 1559756800,
+        "VIRTUAL_MEMORY_BYTES": 8000483328,
+        "COMMITTED_HEAP_BYTES": 1340604416
+      },
+      "job_counters": {
+        "TOTAL_LAUNCHED_MAPS": 1,
+        "TOTAL_LAUNCHED_REDUCES": 1,
+        "DATA_LOCAL_MAPS": 1,
+        "SLOTS_MILLIS_MAPS": 18361344,
+        "SLOTS_MILLIS_REDUCES": 29718528,
+        "MILLIS_MAPS": 11954,
+        "MILLIS_REDUCES": 9674,
+        "VCORES_MILLIS_MAPS": 11954,
+        "VCORES_MILLIS_REDUCES": 9674,
+        "MB_MILLIS_MAPS": 18361344,
+        "MB_MILLIS_REDUCES": 29718528
+      },
+      "filter_counters": {
+        "MALFORMED_INPUT_LINES": 0,
+        "NON_POSITIVE_INPUT_LINES": 0,
+        "STOP_WORD_INPUT_LINES": 201
+      },
+      "absent_zero_filter_counters": [
+        "MALFORMED_INPUT_LINES",
+        "NON_POSITIVE_INPUT_LINES"
+      ],
+      "reported_s3_bytes_read": 313840,
+      "reported_input_bytes_read": 313840,
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      }
+    },
+    {
+      "configuration": "stripes-with-combiner",
+      "checks_passed": true,
+      "success_marker_present": true,
+      "N_TOTAL": 3690,
+      "r0_total": 1957,
+      "r1_total": 1733,
+      "output_records": 13,
+      "output_bytes": 264,
+      "output_sha256": "cec1baee044e40694492df2f4de8ca3e097804339566c303b3c8665e5d0af7e4",
+      "canonical_output_sha256": "99b4818e6a29c05c480ee33c558c53e1283d545c0db2dc7a6572ed23ca22ac8b",
+      "counters_sha256": "01baafc3748ac7c53c8ef8bba53284391fa4b95dc4139e590caacd976f7cf5c0",
+      "task_counters": {
+        "MAP_INPUT_RECORDS": 1000,
+        "MAP_OUTPUT_RECORDS": 799,
+        "MAP_OUTPUT_BYTES": 19053,
+        "MAP_OUTPUT_MATERIALIZED_BYTES": 253,
+        "SPLIT_RAW_BYTES": 139,
+        "COMBINE_INPUT_RECORDS": 799,
+        "COMBINE_OUTPUT_RECORDS": 2,
+        "REDUCE_INPUT_GROUPS": 2,
+        "REDUCE_SHUFFLE_BYTES": 253,
+        "REDUCE_INPUT_RECORDS": 2,
+        "REDUCE_OUTPUT_RECORDS": 13,
+        "SPILLED_RECORDS": 4,
+        "SHUFFLED_MAPS": 1,
+        "FAILED_SHUFFLE": 0,
+        "MERGED_MAP_OUTPUTS": 1,
+        "GC_TIME_MILLIS": 458,
+        "CPU_MILLISECONDS": 6160,
+        "PHYSICAL_MEMORY_BYTES": 1322823680,
+        "VIRTUAL_MEMORY_BYTES": 8007159808,
+        "COMMITTED_HEAP_BYTES": 1142423552
+      },
+      "job_counters": {
+        "TOTAL_LAUNCHED_MAPS": 1,
+        "TOTAL_LAUNCHED_REDUCES": 1,
+        "DATA_LOCAL_MAPS": 1,
+        "SLOTS_MILLIS_MAPS": 11381760,
+        "SLOTS_MILLIS_REDUCES": 22895616,
+        "MILLIS_MAPS": 7410,
+        "MILLIS_REDUCES": 7453,
+        "VCORES_MILLIS_MAPS": 7410,
+        "VCORES_MILLIS_REDUCES": 7453,
+        "MB_MILLIS_MAPS": 11381760,
+        "MB_MILLIS_REDUCES": 22895616
+      },
+      "filter_counters": {
+        "MALFORMED_INPUT_LINES": 0,
+        "NON_POSITIVE_INPUT_LINES": 0,
+        "STOP_WORD_INPUT_LINES": 201
+      },
+      "absent_zero_filter_counters": [
+        "MALFORMED_INPUT_LINES",
+        "NON_POSITIVE_INPUT_LINES"
+      ],
+      "reported_s3_bytes_read": 313840,
+      "reported_input_bytes_read": 313840,
+      "shuffle_errors": {
+        "BAD_ID": 0,
+        "CONNECTION": 0,
+        "IO_ERROR": 0,
+        "WRONG_LENGTH": 0,
+        "WRONG_MAP": 0,
+        "WRONG_REDUCE": 0
+      }
+    }
+  ],
+  "limitations": [
+    "Only a prefix of one split, not a random or representative sample.",
+    "Original 1000 source records were not included, so source parsing, stop-word decisions and split assignment were not independently reconstructed.",
+    "Validated four-way agreement, internal totals and counter consistency; does not establish whole-corpus performance or probability correctness."
+  ]
+}
