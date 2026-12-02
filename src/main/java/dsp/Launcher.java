@@ -14,7 +14,7 @@ import java.util.UUID;
  * Runs on YOUR computer: starts an EMR cluster that runs Steps 1-4 in order, then shuts down.
  * Owner: Partner A
  *
- * Usage: Launcher <pairs|stripes> <bucket> [--dry-run|--submit] [--input <path>]
+ * Usage: Launcher <pairs|stripes|count-benchmark> <bucket> [options]
  * Defaults to --dry-run: prints the plan without creating an AWS client or cluster.
  * AWS keys come from ~/.aws/credentials (never commit them).
  *
@@ -25,9 +25,11 @@ public class Launcher {
     static final String CORPUS = "s3://datasets.elasticmapreduce/ngrams/books/20090715/eng-us-all/3gram/data";
 
     public static void main(String[] args) {
-        if (args.length < 2 || (!"pairs".equals(args[0]) && !"stripes".equals(args[0]))) {
-            throw new IllegalArgumentException("Usage: Launcher <pairs|stripes> <s3://bucket> "
-                    + "[--dry-run|--submit] [--input <path>]");
+        if (args.length < 2 || (!"pairs".equals(args[0]) && !"stripes".equals(args[0])
+                && !"count-benchmark".equals(args[0]))) {
+            throw new IllegalArgumentException("Usage: Launcher <pairs|stripes|count-benchmark> "
+                    + "<s3://bucket> [--dry-run|--submit] [--input <path>] "
+                    + "[--input-format text|sequence] [--subnet-id <id>] [--instance-type <type>]");
         }
         String style = args[0];
         String bucket = args[1].replaceAll("/+$", "");
@@ -35,12 +37,44 @@ public class Launcher {
             throw new IllegalArgumentException("Expected s3://bucket-name without a directory");
         }
         boolean submit = false;
+        String action = null;
         String input = CORPUS;
+        boolean inputSpecified = false;
+        String inputFormat = "sequence";
+        String subnet = null;
+        String instanceType = "m4.large";
         for (int i = 2; i < args.length; i++) {
-            if ("--submit".equals(args[i])) submit = true;
-            else if ("--dry-run".equals(args[i])) submit = false;
-            else if ("--input".equals(args[i]) && i + 1 < args.length) input = args[++i];
+            if ("--submit".equals(args[i]) || "--dry-run".equals(args[i])) {
+                if (action != null && !action.equals(args[i])) {
+                    throw new IllegalArgumentException("Choose only one of --dry-run and --submit");
+                }
+                action = args[i];
+                submit = "--submit".equals(action);
+            }
+            else if ("--input".equals(args[i]) && i + 1 < args.length) {
+                input = args[++i];
+                inputSpecified = true;
+            }
+            else if ("--input-format".equals(args[i]) && i + 1 < args.length) inputFormat = args[++i];
+            else if ("--subnet-id".equals(args[i]) && i + 1 < args.length) subnet = args[++i];
+            else if ("--instance-type".equals(args[i]) && i + 1 < args.length) instanceType = args[++i];
             else throw new IllegalArgumentException("Unknown or incomplete option: " + args[i]);
+        }
+        boolean benchmark = "count-benchmark".equals(style);
+        if (benchmark && !inputSpecified) {
+            throw new IllegalArgumentException("count-benchmark requires an explicit --input");
+        }
+        if (!"text".equals(inputFormat) && !"sequence".equals(inputFormat)) {
+            throw new IllegalArgumentException("--input-format must be text or sequence");
+        }
+        if (input.startsWith("--") || (subnet != null && !subnet.matches("subnet-[0-9a-f]+"))) {
+            throw new IllegalArgumentException("Invalid input path or subnet ID");
+        }
+        if (!instanceType.matches("[a-z][a-z0-9-]*\\.[a-z0-9]+")) {
+            throw new IllegalArgumentException("Invalid instance type");
+        }
+        if (submit && !input.startsWith("s3://")) {
+            throw new IllegalArgumentException("EMR submission requires an S3 input path");
         }
         String jar = bucket + "/jars/dsp-ass2-1.0.jar";
         String runId = UUID.randomUUID().toString();
@@ -48,23 +82,39 @@ public class Launcher {
         String pkg = "dsp." + style + ".";
 
         List<StepConfig> steps = new ArrayList<>();
-        steps.add(step("step1-count", jar, pkg + "Step1Count", input, out + "/step1"));
-        steps.add(step("step2-rtable", jar, pkg + "Step2RTable", out + "/step1", out + "/step2"));
-        steps.add(step("step3-probability", jar, "dsp.ProbabilityStep", style,
-                out + "/step1", out + "/step2", out + "/step3"));
-        steps.add(step("step4-sort", jar, "dsp.sort.Step4Sort", out + "/step3", out + "/final"));
+        if (benchmark) {
+            for (String implementation : new String[] {"pairs", "stripes"}) {
+                for (boolean combine : new boolean[] {false, true}) {
+                    String name = implementation + "-" + (combine ? "with" : "without") + "-combiner";
+                    steps.add(step(name, jar, "dsp." + implementation + ".Step1Count",
+                            "-Dinput.format=" + inputFormat, "-Duse.combiner=" + combine,
+                            "-Dsplit.seed=0", "-Dmapreduce.job.reduces=1", input, out + "/" + name));
+                }
+            }
+        } else {
+            steps.add(step("step1-count", jar, pkg + "Step1Count",
+                    "-Dinput.format=" + inputFormat, input, out + "/step1"));
+            steps.add(step("step2-rtable", jar, pkg + "Step2RTable", out + "/step1", out + "/step2"));
+            steps.add(step("step3-probability", jar, "dsp.ProbabilityStep", style,
+                    out + "/step1", out + "/step2", out + "/step3"));
+            steps.add(step("step4-sort", jar, "dsp.sort.Step4Sort", out + "/step3", out + "/final"));
+        }
 
         JobFlowInstancesConfig instances = new JobFlowInstancesConfig()
                 .withInstanceCount(2)                 // start small: every run costs money
-                .withMasterInstanceType("m4.large")
-                .withSlaveInstanceType("m4.large")
+                .withMasterInstanceType(instanceType)
+                .withSlaveInstanceType(instanceType)
                 .withKeepJobFlowAliveWhenNoSteps(false)
-                .withPlacement(new PlacementType("us-east-1a"));
+                .withTerminationProtected(false);
+        if (subnet == null) instances.withPlacement(new PlacementType("us-east-1a"));
+        else instances.withEc2SubnetId(subnet);
 
         RunJobFlowRequest request = new RunJobFlowRequest()
                 .withName("dsp-ass2-" + style)
                 .withReleaseLabel("emr-5.36.2")       // Hadoop 2.10, Java 8
+                .withApplications(new Application().withName("Hadoop"))
                 .withInstances(instances)
+                .withStepConcurrencyLevel(1)
                 .withSteps(steps)
                 .withLogUri(bucket + "/logs/" + runId)
                 .withServiceRole("EMR_DefaultRole")
@@ -73,6 +123,16 @@ public class Launcher {
         if (!submit) {
             System.out.println("DRY_RUN=true");
             System.out.println("OUTPUT_ROOT=" + out);
+            System.out.println("LOG_ROOT=" + bucket + "/logs/" + runId);
+            System.out.println("RELEASE=" + request.getReleaseLabel());
+            System.out.println("INSTANCE_COUNT=" + request.getInstances().getInstanceCount());
+            System.out.println("INSTANCE_TYPE=" + request.getInstances().getMasterInstanceType());
+            System.out.println("SUBNET=" + (subnet == null ? "default subnet in us-east-1a" : subnet));
+            System.out.println("KEEP_ALIVE=" + request.getInstances().getKeepJobFlowAliveWhenNoSteps());
+            System.out.println("TERMINATION_PROTECTED=" + request.getInstances().getTerminationProtected());
+            System.out.println("STEP_CONCURRENCY=" + request.getStepConcurrencyLevel());
+            System.out.println("SERVICE_ROLE=" + request.getServiceRole());
+            System.out.println("INSTANCE_PROFILE=" + request.getJobFlowRole());
             for (StepConfig config : steps) {
                 HadoopJarStepConfig command = config.getHadoopJarStep();
                 System.out.println(config.getName() + "\t" + command.getMainClass()
@@ -86,6 +146,8 @@ public class Launcher {
                 .build();
         RunJobFlowResult result = emr.runJobFlow(request);
         System.out.println("Started job flow: " + result.getJobFlowId());
+        System.out.println("OUTPUT_ROOT=" + out);
+        System.out.println("LOG_ROOT=" + bucket + "/logs/" + runId);
     }
 
     private static StepConfig step(String name, String jar, String mainClass, String... args) {
