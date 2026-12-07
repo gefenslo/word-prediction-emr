@@ -29,7 +29,23 @@ Formula:
 P_del = (T01_r + T10_r) / (N * (N0_r + N1_r))
 ```
 
-N = total trigram instances after stop-word filtering (Hadoop counter `N_TOTAL` in step 1).
+N = total trigram instances after stop-word filtering, over both parts (Hadoop counter `N_TOTAL` in step 1).
+
+**Decisions from Meni (email, 2 Dec 2026):** a trigram's `r` is its total count over both parts,
+`r = r0 + r1`; `N` is the total over both parts; ignore 0/0 cases. In Step 3 a trigram whose `r`
+has no row in the Step 2 table (or with `N0_r + N1_r = 0`) is therefore **skipped** and counted in
+the Hadoop counter `SKIPPED_ZERO_DENOMINATOR`. It does not appear in the output.
+
+Step 2 and Step 3 (shared formula code: `dsp/common/DeletedEstimation.java`):
+
+- **Step 2**, both styles, one row per `r` from Step 1's `(r0, r1)`: key `r0` gets `N0 += 1, T01 += r1`;
+  key `r1` gets `N1 += 1, T10 += r0`. Pairs: one small record per contribution. Stripes: the mapper
+  aggregates in memory (flushed at 100,000 rows) and emits one `{N0, T01, N1, T10}` stripe per `r`.
+  Both have a combiner (`-Duse.combiner=false` turns it off).
+- **Step 3 pairs**: reduce-side join on `r`. The key is `(r, tag)`, sorted so the Step 2 row of an `r`
+  arrives first and the trigrams then stream past it; no group is held in memory.
+- **Step 3 stripes**: map-only. Every mapper loads the whole Step 2 table (4 numbers per *distinct*
+  `r`) and writes `P` directly: no shuffle, and no single reducer for the huge `r = 1` group.
 
 ## Project layout
 
@@ -94,6 +110,24 @@ running Step 3. N=0 is rejected because probability estimation would divide by z
 The wrapper's generic options configure metadata access; Step 3 continues to own
 its job configuration, as when its main method is called directly.
 
+### Run Steps 1-4 and the tests locally
+
+`scripts/run-local.sh` runs the steps in Hadoop local mode (needs only Java and Maven; no Hadoop
+install and no AWS). Output goes to `out/local-<mode>/`.
+
+```
+scripts/run-local.sh example   # Steps 2-3 on sample/example-step1, both styles, combiner on/off
+scripts/run-local.sh chain     # Steps 1-4 on sample/sample-3gram.txt, both styles, combiner on/off
+```
+
+- `example` is the assignment's own example turned into six trigrams, checked by hand: its `r = 1`
+  row is `N0=3, T01=4, N1=3, T10=2`, as in the PDF. Expected files: `sample/example-expected-step2.tsv`
+  and `sample/example-expected-step3.tsv` (three trigrams with `P = 1/12`; three skipped because their
+  `r = 3` has no table row).
+- `chain` fails unless the final sorted output is identical for pairs/stripes, with and without combiner.
+  On this tiny sample every `P` is `0.0`: the trigrams' totals only appear in one part, so the `T`
+  values are 0. That is expected here, not a bug.
+
 ## Run on EMR
 
 1. `aws configure` on your computer (keys stay in `~/.aws/credentials` — never commit them).
@@ -115,14 +149,24 @@ only after its MapReduce job succeeds.
 
 ## Open questions
 
-- [ ] Which r goes in the final formula: r0 + r1 (whole corpus)? Ask Meni.
+- [x] Which r goes in the final formula? Meni (2 Dec 2026): `r = r0 + r1`, N over both parts, ignore 0/0 (skipped).
 - [ ] Confirm that the reproducible per-line split documented above suits the assignment.
+- [ ] Confirm with Meni that "the stripes reducer may keep H_sum in memory" also covers the Step 2 table kept in
+      memory by Step 3 stripes (4 numbers per distinct `r`). If not, switch Step 3 stripes to the pairs join.
 - [x] Step 3 gets N via `_N_TOTAL` and `dsp.ProbabilityStep`, preserving its argument contract.
 
 ## Memory assumptions (fill in)
 
-- Pairs: no memory assumptions.
-- Stripes: the reducer holds one H_sum (the w3 -> count stripe for a single w1 w2) in memory, because …
+- Pairs: no memory assumptions. Step 1 and Step 2 sum numbers while streaming the values; Step 3 uses a
+  secondary sort so the single Step 2 row of an `r` arrives first and the trigrams stream past it.
+- Stripes, Step 1: the reducer holds one H_sum (the w3 -> counts stripe for a single w1 w2) in memory,
+  because …
+- Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
+  seen) before flushing, so its memory is bounded regardless of input size.
+- Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number
+  of different count values, not the number of n-grams. (Its real size is still to be measured from the
+  full-corpus Step 2 output.) Reason for doing this: it makes the job map-only, with no shuffle and
+  no reducer that would receive the huge group of the most frequent small `r`.
 - Neither holds a table of r -> all its trigrams.
 - Stop-word list (a few hundred words) is held in each mapper.
 
