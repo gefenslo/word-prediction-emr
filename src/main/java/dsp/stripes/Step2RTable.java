@@ -1,5 +1,6 @@
 package dsp.stripes;
 
+import dsp.common.CountMetadata;
 import dsp.common.Counters;
 import dsp.common.DeletedEstimation;
 import dsp.common.Jobs;
@@ -134,6 +135,7 @@ public class Step2RTable {
         job.setOutputKeyClass(LongWritable.class);
         job.setOutputValueClass(Text.class);
         boolean success = job.waitForCompletion(true);
+        if (success) CountMetadata.writeCounters(job, paths[1]); // for the statistics report
         if (success && job.getCounters().findCounter(Counters.MALFORMED_STEP_INPUT_LINES).getValue() > 0) {
             System.err.println("Step 1 output contained malformed lines; see MALFORMED_STEP_INPUT_LINES");
             success = false;

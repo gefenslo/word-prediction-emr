@@ -1,5 +1,6 @@
 package dsp.sort;
 
+import dsp.common.CountMetadata;
 import dsp.common.Jobs;
 import org.apache.hadoop.conf.Configurable;
 import org.apache.hadoop.conf.Configuration;
@@ -253,6 +254,7 @@ public class Step4Sort {
         System.out.println("SORT_REDUCERS=" + job.getNumReduceTasks());
         boolean success = job.waitForCompletion(true);
         if (success) {
+            CountMetadata.writeCounters(job, paths[1]); // for the statistics report
             System.out.println("SORT_OUTPUT_RECORDS="
                     + job.getCounters().findCounter(TaskCounter.REDUCE_OUTPUT_RECORDS).getValue());
         }

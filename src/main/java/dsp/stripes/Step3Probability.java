@@ -1,5 +1,6 @@
 package dsp.stripes;
 
+import dsp.common.CountMetadata;
 import dsp.common.Counters;
 import dsp.common.DeletedEstimation;
 import dsp.common.Jobs;
@@ -131,6 +132,7 @@ public class Step3Probability {
         job.setOutputValueClass(Text.class);
         boolean success = job.waitForCompletion(true);
         if (success) {
+            CountMetadata.writeCounters(job, paths[2]); // for the statistics report
             System.out.println("SKIPPED_ZERO_DENOMINATOR="
                     + job.getCounters().findCounter(Counters.SKIPPED_ZERO_DENOMINATOR).getValue());
             if (job.getCounters().findCounter(Counters.MALFORMED_STEP_INPUT_LINES).getValue() > 0) {

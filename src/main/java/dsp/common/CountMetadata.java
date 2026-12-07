@@ -33,6 +33,18 @@ public final class CountMetadata {
             writer.write(Long.toString(total));
             writer.newLine();
         }
+        writeCounters(job, outputDirectory);
+        return total;
+    }
+
+    /**
+     * Saves all Hadoop counters of a successful job as _COUNTERS.tsv in its output directory
+     * (for the statistics report). Used by every step; only Step 1 also writes _N_TOTAL.
+     */
+    public static void writeCounters(Job job, String outputDirectory) throws IOException {
+        if (!job.isSuccessful()) throw new IOException("Cannot save counters for a failed job");
+        Path output = new Path(outputDirectory);
+        FileSystem fs = output.getFileSystem(job.getConfiguration());
         try (BufferedWriter writer = writer(fs, new Path(output, COUNTERS_FILE))) {
             writer.write("group\tcounter\tvalue");
             writer.newLine();
@@ -44,7 +56,6 @@ public final class CountMetadata {
                 }
             }
         }
-        return total;
     }
 
     private static BufferedWriter writer(FileSystem fs, Path path) throws IOException {
