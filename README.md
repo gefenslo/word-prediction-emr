@@ -7,10 +7,10 @@ Computes P(w1 w2 w3) for every trigram in the Google Books English 3-gram corpus
 
 ## Team
 
-| Name | ID | Username | Owns |
-| --- | --- | --- | --- |
-| TODO | TODO | TODO | Partner A: Launcher, Step 1 (count), Step 4 (sort), statistics report |
-| TODO | TODO | TODO | Partner B: Step 2 (N/T per r), Step 3 (probability), analysis report |
+| Name | ID | 
+| --- | --- | 
+| Shilat Abuhatzira | 323105502 | 
+| Gefen Slodownik | 209189448 | 
 
 ## Pipeline
 
