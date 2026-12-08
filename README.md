@@ -170,6 +170,34 @@ only after its MapReduce job succeeds.
 - Neither holds a table of r -> all its trigrams.
 - Stop-word list (a few hundred words) is held in each mapper.
 
+## Small EMR test results (7-8 Dec 2026, sample only)
+
+Input: the first 1,000 records of one split of the real corpus (`--sample-records 1000 --sample-splits 1`),
+2 x m4.large, combiner on, all four steps for both styles. `N_TOTAL = 3690`, 13 trigrams.
+
+- Pairs and stripes produced **identical rows** in Step 1, Step 2 (24 rows), Step 3 and the final output.
+- Only 1 of the 13 trigrams got a probability (`! "" Authors`, P = 70/3690 = 0.01897). The other 12 were
+  skipped as 0/0 (`SKIPPED_ZERO_DENOMINATOR = 12`): with `r = r0 + r1` their `r` has no row in the table,
+  which is keyed by single-part counts. This must be measured again on the full corpus (see Open questions).
+- Each step folder now holds `_COUNTERS.tsv`, written by the driver after the job succeeds.
+
+| Step | Counter | Pairs | Stripes |
+|---|---|---|---|
+| 2 | map output records | 26 | 24 |
+| 2 | map output bytes | 453 | 960 |
+| 2 | combine input -> output records | 26 -> 24 | 24 -> 24 |
+| 2 | reduce shuffle bytes | 263 | 315 |
+| 3 | map input records | 37 (Step 1 + Step 2 rows) | 13 (Step 1 only) |
+| 3 | reduce shuffle bytes | 567 | none (map-only) |
+| 3 | trigrams skipped (0/0) | 12 | 12 |
+| 4 | map output bytes / shuffle bytes | 44 / 62 | 44 / 62 |
+
+Step 1 (earlier run, same sample): the combiner cut 799 map output records to 13 (267 shuffle bytes) in pairs
+and to 2 (253 shuffle bytes) in stripes; map output bytes were 13,460 (pairs) and 19,053 (stripes).
+
+These numbers come from 13 trigrams, so they only show that the pipeline works; they say nothing about
+the full corpus, where the combiner and in-mapper combining should matter much more.
+
 ## Reports (fill in)
 
 - Statistics: map→reduce records, their size, and number of keys — pairs and stripes, each with and without local aggregation.
