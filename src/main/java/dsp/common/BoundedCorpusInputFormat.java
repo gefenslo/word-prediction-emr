@@ -15,7 +15,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reads a bounded prefix of selected splits for corpus format checks, not random sampling. */
+/** Reads a bounded prefix of evenly spaced splits for format checks and size tests, not random sampling. */
 public class BoundedCorpusInputFormat extends InputFormat<LongWritable, Text> {
     public static final String SPLIT_LIMIT = "sample.split.limit";
     public static final String RECORD_LIMIT = "sample.record.limit";
@@ -43,7 +43,15 @@ public class BoundedCorpusInputFormat extends InputFormat<LongWritable, Text> {
         }
         List<InputSplit> splits = delegate(context.getConfiguration()).getSplits(context);
         int limit = context.getConfiguration().getInt(SPLIT_LIMIT, 0);
-        return new ArrayList<InputSplit>(splits.subList(0, Math.min(limit, splits.size())));
+        int selected = Math.min(limit, splits.size());
+        // Evenly spaced splits from the first to the last: the corpus is sorted, so a prefix would
+        // only contain trigrams that start with symbols and digits. One split means the first one.
+        List<InputSplit> chosen = new ArrayList<InputSplit>(selected);
+        for (int i = 0; i < selected; i++) {
+            int index = selected == 1 ? 0 : (int) ((long) i * (splits.size() - 1) / (selected - 1));
+            chosen.add(splits.get(index));
+        }
+        return chosen;
     }
 
     @Override
