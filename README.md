@@ -158,6 +158,9 @@ only after its MapReduce job succeeds.
 - [ ] Confirm with Meni that "the stripes reducer may keep H_sum in memory" also covers the Step 2 table kept in
       memory by Step 3 stripes (4 numbers per distinct `r`). If not, switch Step 3 stripes to the pairs join.
 - [x] Step 3 gets N via `_N_TOTAL` and `dsp.ProbabilityStep`, preserving its argument contract.
+- [ ] Skipped 0/0 trigrams: 0.8% at 2% of the corpus (12 of 13 on the 1,000-record test). Re-measure on the
+      full run; the probabilities of this 2% sample sum to 0.56, not 1.
+- [ ] Probability format: all values are below 1e-3, so `Double.toString` prints scientific notation.
 
 ## Memory assumptions (fill in)
 
@@ -174,7 +177,60 @@ only after its MapReduce job succeeds.
 - Neither holds a table of r -> all its trigrams.
 - Stop-word list (a few hundred words) is held in each mapper.
 
-## Small EMR test results (7-8 Dec 2026, sample only)
+## 2% EMR test results (8 Dec 2026, sample only)
+
+Input: 20 evenly spaced splits of the real corpus (`--sample-splits 20 --sample-records 1000000000`), about
+2% of it. Cluster: 1 master + 4 core `m4.large` (`--instance-count 5`), 8 reducers (`--reducers 8`),
+emr-5.36.2, combiner on. All four steps, pairs and stripes.
+
+**Pipeline results (identical in both styles):**
+
+- Step 1 read 134,713,872 records: 93,339,631 (69.3%) contained stop words, 22,157,897 (16.4%) were
+  malformed, 19,216,344 (14.3%) were kept. After the combiner this is 412,721 distinct trigrams;
+  `N_TOTAL = 150,639,231`.
+- Step 2 table: only 6,406 rows (one per distinct `r`; the largest `r` is 1,246,209). This supports keeping it
+  in memory in Step 3 stripes.
+- Step 3 wrote 409,420 probabilities and skipped 3,301 trigrams as 0/0 (**0.8%**). The probabilities lie between
+  2.0e-7 and 2.3e-4 and sum to 0.56 over this sample.
+- Step 4: 409,420 lines in 8 range-partitioned part files, globally ordered by prefix, then probability.
+- Pairs and stripes produced the same rows in every step, and the same final files.
+- All probabilities are written with `Double.toString`, i.e. in scientific notation (`2.437142364997072E-6`).
+  Step 4 reads them correctly; whether to print plain decimals is still to be decided.
+
+**Counters (from `_COUNTERS.tsv`):**
+
+| Step | Counter | Pairs | Stripes |
+|---|---|---|---|
+| 1 | map output records | 19,216,344 | 19,216,344 |
+| 1 | map output bytes | 383,263,220 | 517,777,628 |
+| 1 | combine output records | 412,721 | 303,017 |
+| 1 | reduce input groups (keys) | 412,721 | 271,691 |
+| 1 | reduce shuffle bytes | 7,880,131 | 8,315,796 |
+| 2 | map output records | 825,442 | 19,476 |
+| 2 | map output bytes | 14,235,786 | 1,014,992 |
+| 2 | reduce shuffle bytes | 264,357 | 317,152 |
+| 2 | reduce input groups (keys) | 6,406 | 6,406 |
+| 3 | map input records | 419,127 (Step 1 + table rows) | 412,721 (Step 1 only) |
+| 3 | reduce shuffle bytes | 7,298,716 | none (map-only) |
+| 3 | CPU time | 92.8 s | 41.4 s |
+| 4 | map output bytes | 18,724,580 | 18,724,580 |
+| 4 | reduce shuffle bytes | 9,227,523 | 11,267,082 |
+
+**Step times** (EMR console, one run each, so differences of a few seconds are noise):
+
+| Step | Pairs | Stripes |
+|---|---|---|
+| 1 count | 3:14 | 3:28 |
+| 2 r table | 1:02 | 1:06 |
+| 3 probability | 1:20 | 0:44 |
+| 4 sort | 1:10 | 1:18 |
+| total | 6:46 | 6:36 |
+
+Step 3 is the one clear difference: stripes need no shuffle and no join. About 2.2% of the corpus took about
+6.5 minutes of steps on 4 core nodes, so a full run on 8 core nodes is estimated at roughly 1.5-2.5 hours
+(rough extrapolation; the large groups of small `r` in the pairs join are the main uncertainty).
+
+## Tiny EMR test results (7-8 Dec 2026, first 1,000 records only)
 
 Input: the first 1,000 records of one split of the real corpus (`--sample-records 1000 --sample-splits 1`),
 2 x m4.large, combiner on, all four steps for both styles. `N_TOTAL = 3690`, 13 trigrams.
@@ -182,7 +238,8 @@ Input: the first 1,000 records of one split of the real corpus (`--sample-record
 - Pairs and stripes produced **identical rows** in Step 1, Step 2 (24 rows), Step 3 and the final output.
 - Only 1 of the 13 trigrams got a probability (`! "" Authors`, P = 70/3690 = 0.01897). The other 12 were
   skipped as 0/0 (`SKIPPED_ZERO_DENOMINATOR = 12`): with `r = r0 + r1` their `r` has no row in the table,
-  which is keyed by single-part counts. This must be measured again on the full corpus (see Open questions).
+  which is keyed by single-part counts. This was an artifact of the tiny sample: at 2% only 0.8% are skipped
+  (see the 2% results above).
 - Each step folder now holds `_COUNTERS.tsv`, written by the driver after the job succeeds.
 
 | Step | Counter | Pairs | Stripes |
