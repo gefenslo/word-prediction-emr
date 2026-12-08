@@ -139,6 +139,10 @@ scripts/run-local.sh chain     # Steps 1-4 on sample/sample-3gram.txt, both styl
    run. The release, instance types, region and roles are still inherited from the
    starter launcher; check the actual AWS environment before the first cloud run.
    `--input <path>` replaces the full corpus with a small test input.
+   `--instance-count <n>` sets the cluster size (default 2 = 1 master + 1 core node; n counts the master) and
+   `--reducers <n>` sets the reducer count of Steps 1-4 (default: each step's own; Step 3 stripes is map-only
+   and ignores it). Example for a bigger run:
+   `dsp.Launcher pairs s3://<bucket> --submit --instance-count 9 --reducers 16`.
 6. **Test on a small input first. Terminate the cluster and clean up S3 when done.**
 
 Each launcher invocation chooses a fresh output prefix under
