@@ -3,6 +3,7 @@ package dsp.stripes;
 import dsp.common.Counters;
 import dsp.common.CountMetadata;
 import dsp.common.Jobs;
+import dsp.common.MalformedLines;
 import dsp.common.NgramLine;
 import dsp.common.StopWords;
 import org.apache.hadoop.conf.Configuration;
@@ -40,6 +41,7 @@ public class Step1Count {
         private StopWords stopWords;
         private MessageDigest splitHash;
         private byte[] splitSeed;
+        private final MalformedLines malformed = new MalformedLines();
 
         @Override
         protected void setup(Context context) throws IOException {
@@ -58,7 +60,7 @@ public class Step1Count {
             String rawLine = value.toString();
             NgramLine line = NgramLine.parse(rawLine);
             if (line == null) {
-                context.getCounter(Counters.MALFORMED_INPUT_LINES).increment(1);
+                malformed.record(context, rawLine);
                 return;
             }
             if (line.count <= 0) {
