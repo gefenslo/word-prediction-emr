@@ -56,6 +56,7 @@ src/main/java/dsp/
   pairs/               Step1-3, pairs style
   stripes/             Step1-3, stripes style
   sort/                Step4, shared
+  tools/               MalformedSampler: diagnostic (not part of the pipeline), see "Malformed input lines"
 resources/eng-stopwords.txt   stop-word list, packed into the jar (rebuild after changing it)
 sample/sample-3gram.txt   tiny fake corpus for local tests
 ```
@@ -158,8 +159,13 @@ only after its MapReduce job succeeds.
 - [ ] Confirm with Meni that "the stripes reducer may keep H_sum in memory" also covers the Step 2 table kept in
       memory by Step 3 stripes (4 numbers per distinct `r`). If not, switch Step 3 stripes to the pairs join.
 - [x] Step 3 gets N via `_N_TOTAL` and `dsp.ProbabilityStep`, preserving its argument contract.
-- [ ] Skipped 0/0 trigrams: 0.8% at 2% of the corpus (12 of 13 on the 1,000-record test). Re-measure on the
-      full run; the probabilities of this 2% sample sum to 0.56, not 1.
+- [x] Skipped 0/0 trigrams on the full corpus: 25,161 of 34,818,404 (0.07%). The 12-of-13 on the 1,000-record test
+      was an artifact of the tiny sample.
+- [x] Why are 15% of Step 1's input lines "malformed"? They are entries with only one or two words in the first
+      column (a blank third token); dropping them is intended. See "Malformed input lines".
+- [ ] The probabilities of the full run sum to 0.70, not 1 (0.56 on the 20-split sample). Probably a consequence
+      of using `r = r0 + r1` with a table keyed by single-part counts and of unseen trigrams having no output;
+      to be explained in the analysis report.
 - [ ] Probability format: all values are below 1e-3, so `Double.toString` prints scientific notation.
 
 ## Memory assumptions (fill in)
@@ -171,16 +177,61 @@ only after its MapReduce job succeeds.
 - Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
   seen) before flushing, so its memory is bounded regardless of input size.
 - Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number
-  of different count values, not the number of n-grams. (Its real size is still to be measured from the
-  full-corpus Step 2 output.) Reason for doing this: it makes the job map-only, with no shuffle and
+  of different count values, not the number of n-grams. (Measured on the full corpus: 49,244 rows,
+  about 1 MB of text, for 34.8 million distinct trigrams.) Reason for doing this: it makes the job map-only, with no shuffle and
   no reducer that would receive the huge group of the most frequent small `r`.
 - Neither holds a table of r -> all its trigrams.
 - Stop-word list (a few hundred words) is held in each mapper.
 
-## 2% EMR test results (8 Dec 2026, sample only)
+## Full-corpus run results (12 Dec 2026, pairs)
 
-Input: 20 evenly spaced splits of the real corpus (`--sample-splits 20 --sample-records 1000000000`), about
-2% of it. Cluster: 1 master + 4 core `m4.large` (`--instance-count 5`), 8 reducers (`--reducers 8`),
+Whole corpus (1,823 input splits), pairs style, combiner on. Cluster: 1 master + 8 core `m4.large`
+(`--instance-count 9`), 16 reducers (`--reducers 16`), emr-5.36.2. Step 1 (1,823 map tasks) took about
+2 hours; the step times of Steps 2-4 were not recorded. Only pairs was run on the full corpus; stripes
+was run on the 20-split sample below, where its outputs were identical to pairs.
+
+**Results:**
+
+- Step 1 read 12,368,376,963 records: 8,870,966,562 (71.7%) contained stop words, 1,868,195,127 (15.1%) were
+  dropped as malformed (see below), 1,629,215,274 (13.2%) were kept. After the combiner this is
+  **34,818,404 distinct trigrams**, and `N_TOTAL = 13,418,288,682`.
+- Step 2: the r table has **49,244 rows** (the largest `r` is 90,720,283).
+- Step 3: **34,793,243 probabilities**; 25,161 trigrams (**0.07%**) skipped as 0/0.
+  The probabilities lie between 1.3e-9 and 6.7e-5 and sum to 0.70 (all printed in scientific notation).
+- Step 4: 34,793,243 lines in 16 range-partitioned part files (1.3 GB): prefixes ascending, probability
+  descending inside a prefix (checked on two of the 16 files).
+
+| Step | Counter | Pairs, full corpus |
+|---|---|---|
+| 1 | map output records / bytes | 1,629,215,274 / 32,652,689,103 |
+| 1 | combine output records | 34,818,651 |
+| 1 | reduce input groups (keys) | 34,818,404 |
+| 1 | reduce shuffle bytes | 690,949,822 |
+| 2 | map output records / bytes | 69,636,808 / 1,200,820,621 |
+| 2 | combine output records | 220,871 |
+| 2 | reduce input groups (keys) | 49,244 |
+| 2 | reduce shuffle bytes | 3,172,536 |
+| 3 | map input records (Step 1 + table rows) | 34,867,648 |
+| 3 | reduce input groups (keys) | 69,501 |
+| 3 | reduce shuffle bytes | 547,316,655 |
+| 4 | map output records / bytes | 34,793,243 / 1,596,848,548 |
+| 4 | reduce shuffle bytes | 589,016,069 |
+
+### Malformed input lines
+
+`NgramLine.parse` drops a line when it has fewer than 3 tab-separated columns, when its first column is not
+exactly 3 words, or when the year or count is not a number. On the full corpus 15.1% of the lines were dropped.
+`dsp.tools.MalformedSampler` (run on EMR over 5 evenly spaced splits, 300,000 records each) found that **all** of
+them fail the word-count test and none of the other two. They are entries with a **single word** (35%, for example
+`"! `) or **two words** (65%, for example `"! Alleluia `) in the first column, i.e. a blank third (and sometimes
+second) token, so they are not trigrams of three words and are dropped on purpose. In that sample they were 8.0%
+of the lines, between 3% and 13% by split. EMR did not upload the map tasks' stderr to S3 here, so the tool prints
+to the step's stdout.
+
+## 20-split EMR test results (8 Dec 2026, about 1.1% of the corpus, sample only)
+
+Input: 20 evenly spaced splits of the real corpus (`--sample-splits 20 --sample-records 1000000000`), i.e. 20 of
+its 1,823 splits (about 1.1%). Cluster: 1 master + 4 core `m4.large` (`--instance-count 5`), 8 reducers (`--reducers 8`),
 emr-5.36.2, combiner on. All four steps, pairs and stripes.
 
 **Pipeline results (identical in both styles):**
@@ -226,9 +277,9 @@ emr-5.36.2, combiner on. All four steps, pairs and stripes.
 | 4 sort | 1:10 | 1:18 |
 | total | 6:46 | 6:36 |
 
-Step 3 is the one clear difference: stripes need no shuffle and no join. About 2.2% of the corpus took about
-6.5 minutes of steps on 4 core nodes, so a full run on 8 core nodes is estimated at roughly 1.5-2.5 hours
-(rough extrapolation; the large groups of small `r` in the pairs join are the main uncertainty).
+Step 3 is the one clear difference: stripes need no shuffle and no join. These 20 splits took about
+6.5 minutes of steps on 4 core nodes. The full run (see above) needed about 2 hours for Step 1 alone on
+8 core nodes, so scaling this sample linearly underestimated it.
 
 ## Tiny EMR test results (7-8 Dec 2026, first 1,000 records only)
 
@@ -238,8 +289,8 @@ Input: the first 1,000 records of one split of the real corpus (`--sample-record
 - Pairs and stripes produced **identical rows** in Step 1, Step 2 (24 rows), Step 3 and the final output.
 - Only 1 of the 13 trigrams got a probability (`! "" Authors`, P = 70/3690 = 0.01897). The other 12 were
   skipped as 0/0 (`SKIPPED_ZERO_DENOMINATOR = 12`): with `r = r0 + r1` their `r` has no row in the table,
-  which is keyed by single-part counts. This was an artifact of the tiny sample: at 2% only 0.8% are skipped
-  (see the 2% results above).
+  which is keyed by single-part counts. This was an artifact of the tiny sample: on 20 splits only 0.8% are skipped,
+  and on the full corpus 0.07% (see above).
 - Each step folder now holds `_COUNTERS.tsv`, written by the driver after the job succeeds.
 
 | Step | Counter | Pairs | Stripes |
@@ -262,7 +313,26 @@ the full corpus, where the combiner and in-mapper combining should matter much m
 ## Reports (fill in)
 
 - Statistics: map→reduce records, their size, and number of keys — pairs and stripes, each with and without local aggregation.
-- Analysis: 10 word pairs, top 5 next words each, and whether they make sense.
+  The counters are in the result tables above (full corpus for pairs, 20 splits for both styles).
+- Analysis: 10 word pairs, top 5 next words each, and whether they make sense. Source: the final output of the
+  full-corpus pairs run; also in [reports/analysis-word-pairs.md](reports/analysis-word-pairs.md). Words are
+  case-sensitive and punctuation marks count as words in this corpus. The comments are drafts.
+
+| Word pair | Top 5 next words | Does it make sense? |
+|---|---|---|
+| public health | nurses, problem, officials, work, agencies | Sensible: public health nurses / officials / agencies. |
+| stock market | crash, crashed, prices, boom, ? | Sensible; "crash" first reflects the 1929 crash. |
+| social security | benefits, `.`, number, taxes, program | Sensible. |
+| human rights | abuses, groups, organizations, issues, `;` | Sensible: typical collocations. |
+| high school | class, level, boys, `(`, seniors | Mostly sensible; one punctuation token. |
+| blood pressure | `)`, cuff, `;`, control, readings | Medical terms fit; two punctuation tokens. |
+| air force | base, officer, officers, personnel, `)` | Sensible, singular and plural. |
+| supreme court | shall, `;`, held, justice, judges | Mixed; "shall" probably comes from legal texts. |
+| White House | Conference, staff, `(`, —, press | Sensible; case-sensitive ("white house" is a different pair). |
+| world war | `.`, `;`, `?`, —, II | Mostly punctuation; "II" is only fifth. |
+
+  The probabilities are small (1e-6 to 1e-7) because each is that of the whole trigram in the corpus, not of the
+  third word given the pair; only the order within a prefix matters.
 
 ## Working together
 
