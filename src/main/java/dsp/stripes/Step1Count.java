@@ -3,6 +3,7 @@ package dsp.stripes;
 import dsp.common.Counters;
 import dsp.common.CountMetadata;
 import dsp.common.Jobs;
+import dsp.common.MalformedLines;
 import dsp.common.NgramLine;
 import dsp.common.StopWords;
 import org.apache.hadoop.conf.Configuration;
@@ -21,7 +22,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 
 /**
- * STEP 1 (stripes) — owner: Partner A
+ * STEP 1 (stripes) 
  *
  * Input : corpus lines  "w1 w2 w3 \t year \t count \t pages \t books"
  * Output: "w1 w2 w3 \t r0 \t r1"   (count in part 0, count in part 1)
@@ -40,6 +41,7 @@ public class Step1Count {
         private StopWords stopWords;
         private MessageDigest splitHash;
         private byte[] splitSeed;
+        private final MalformedLines malformed = new MalformedLines();
 
         @Override
         protected void setup(Context context) throws IOException {
@@ -58,7 +60,7 @@ public class Step1Count {
             String rawLine = value.toString();
             NgramLine line = NgramLine.parse(rawLine);
             if (line == null) {
-                context.getCounter(Counters.MALFORMED_INPUT_LINES).increment(1);
+                malformed.record(context, rawLine);
                 return;
             }
             if (line.count <= 0) {
