@@ -14,7 +14,7 @@ public class MalformedLines {
     private int logged;
 
     /** Why NgramLine.parse returns null for this line (mirrors its checks, in the same order). */
-    static Counters reason(String line) {
+    public static Counters reason(String line) {
         String[] fields = line.split("\t");
         if (fields.length < 3) return Counters.MALFORMED_FEW_FIELDS;
         String[] words = fields[0].trim().split(" ");
