@@ -186,9 +186,20 @@ only after its MapReduce job succeeds.
 ## Full-corpus run results (12 Dec 2026, pairs)
 
 Whole corpus (1,823 input splits), pairs style, combiner on. Cluster: 1 master + 8 core `m4.large`
-(`--instance-count 9`), 16 reducers (`--reducers 16`), emr-5.36.2. Step 1 (1,823 map tasks) took about
-2 hours; the step times of Steps 2-4 were not recorded. Only pairs was run on the full corpus; stripes
-was run on the 20-split sample below, where its outputs were identical to pairs.
+(`--instance-count 9`), 16 reducers (`--reducers 16`), emr-5.36.2. Only pairs was run on the full corpus;
+stripes was run on the 20-split sample below, where its outputs were identical to pairs.
+
+| Step | Time (EMR console) | Same step on the 20-split sample (4 core nodes, 8 reducers) |
+|---|---|---|
+| 1 count (1,823 map tasks) | 2 h 2 min | 3 min 14 s |
+| 2 r table | 1 min 28 s | 1 min 2 s |
+| 3 probability | 1 min 52 s | 1 min 20 s |
+| 4 sort | 3 min 22 s | 1 min 10 s |
+| total | about 2 h 9 min | 6 min 46 s |
+
+Step 1 reads the whole corpus and dominates. Steps 2-4 work on the 34.8 million distinct trigrams that Step 1
+leaves and finish in minutes, although they handle about 85 times the trigrams of the sample: most of their time on
+the sample was fixed job startup.
 
 **Results:**
 
