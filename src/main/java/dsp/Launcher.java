@@ -31,7 +31,7 @@ public class Launcher {
             throw new IllegalArgumentException("Usage: Launcher <pairs|stripes|count-benchmark> "
                     + "<s3://bucket> [--dry-run|--submit] [--input <path>] "
                     + "[--input-format text|sequence] [--subnet-id <id>] [--instance-type <type>] "
-                    + "[--instance-count <n>=2, including the master] [--reducers <n>] "
+                    + "[--instance-count <n>=2, including the master] [--reducers <n>] [--no-combiner] "
                     + "[--sample-records <positive-long> --sample-splits <positive-int>]");
         }
         String style = args[0];
@@ -50,6 +50,7 @@ public class Launcher {
         Integer reducers = null;        // null: keep each step's own default
         Long sampleRecords = null;
         Integer sampleSplits = null;
+        boolean combiner = true;        // --no-combiner switches the combiners of Steps 1-2 off
         for (int i = 2; i < args.length; i++) {
             if ("--submit".equals(args[i]) || "--dry-run".equals(args[i])) {
                 if (action != null && !action.equals(args[i])) {
@@ -62,6 +63,7 @@ public class Launcher {
                 input = args[++i];
                 inputSpecified = true;
             }
+            else if ("--no-combiner".equals(args[i])) combiner = false;
             else if ("--input-format".equals(args[i]) && i + 1 < args.length) inputFormat = args[++i];
             else if ("--subnet-id".equals(args[i]) && i + 1 < args.length) subnet = args[++i];
             else if ("--instance-type".equals(args[i]) && i + 1 < args.length) instanceType = args[++i];
@@ -141,6 +143,23 @@ public class Launcher {
             }
         }
 
+        if (!combiner) {
+            if (benchmark) {
+                throw new IllegalArgumentException("count-benchmark already runs with and without combiner; omit --no-combiner");
+            }
+            for (StepConfig config : steps) {
+                HadoopJarStepConfig command = config.getHadoopJarStep();
+                String main = command.getMainClass();
+                // Only Steps 1 and 2 have a combiner (Step 3 and Step 4 have none).
+                if (main.endsWith(".Step1Count") || main.endsWith(".Step2RTable")) {
+                    List<String> withoutCombiner = new ArrayList<>();
+                    withoutCombiner.add("-Duse.combiner=false");
+                    withoutCombiner.addAll(command.getArgs());
+                    command.setArgs(withoutCombiner);
+                }
+            }
+        }
+
         if (reducers != null) {
             for (StepConfig config : steps) {
                 HadoopJarStepConfig command = config.getHadoopJarStep();
@@ -184,6 +203,7 @@ public class Launcher {
             System.out.println("INSTANCE_COUNT=" + request.getInstances().getInstanceCount());
             System.out.println("INSTANCE_TYPE=" + request.getInstances().getMasterInstanceType());
             System.out.println("REDUCERS=" + (reducers == null ? "step defaults" : reducers));
+            System.out.println("COMBINER=" + (combiner ? "on" : "off (Steps 1-2)"));
             System.out.println("SUBNET=" + (subnet == null ? "default subnet in us-east-1a" : subnet));
             System.out.println("KEEP_ALIVE=" + request.getInstances().getKeepJobFlowAliveWhenNoSteps());
             System.out.println("TERMINATION_PROTECTED=" + request.getInstances().getTerminationProtected());

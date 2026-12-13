@@ -41,9 +41,72 @@ of distinct keys the reducers receive (`reduce input groups`).
   trigrams with the table.
 - **Step 4** is the same job in both styles, with the same records and map output bytes. The shuffle bytes differ
   (compressed size), probably because the input is split into files differently; it says nothing about pairs vs stripes.
-- **Without local aggregation.** Full-corpus runs with the combiner turned off were not done (cost). The comparison
-  with and without the combiner, for Step 1 on sample inputs, is in
-  [step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
+- **Without local aggregation.** The full-corpus runs used the combiner (a full run without it would cost about two
+  more hours of a 9-instance cluster each). The comparison with and without the combiner is therefore measured on
+  a sample, in Part 1b.
+
+## Part 1b: with and without local aggregation (20-split sample)
+
+Four EMR runs on the same input: 20 evenly spaced splits of the corpus (about 1.1%), 1 master + 4 core nodes,
+8 reducers, final stop-word rule, 13 Dec 2026. "Local aggregation" means the combiner of Steps 1 and 2
+(`-Duse.combiner=false` turns it off; stripes Step 2 additionally aggregates inside the mapper). All four runs
+wrote byte-identical final output (86,833 probabilities, `N_TOTAL = 16,765,010`), so aggregation changes the cost, not
+the result. Steps 3 and 4 have no combiner, so their counters are the same with and without it.
+
+| Step | Counter | Pairs, no combiner | Pairs, combiner | Stripes, no combiner | Stripes, combiner |
+|---|---|---|---|---|---|
+| 1 | map output records | 3,443,565 | 3,443,565 | 3,443,565 | 3,443,565 |
+| 1 | map output bytes | 86,380,333 | 86,380,333 | 110,485,288 | 110,485,288 |
+| 1 | records reaching the reducers | 3,443,565 | 87,936 | 3,443,565 | 80,167 |
+| 1 | reduce shuffle bytes | 15,017,923 | 2,060,437 | 15,587,214 | 2,265,712 |
+| 1 | distinct keys (reduce input groups) | 87,936 | 87,936 | 74,976 | 74,976 |
+| 2 | map output records | 175,872 | 175,872 | 6,829 | 6,829 |
+| 2 | map output bytes | 3,020,044 | 3,020,044 | 363,097 | 363,097 |
+| 2 | records reaching the reducers | 175,872 | 6,839 | 6,829 | 6,829 |
+| 2 | reduce shuffle bytes | 845,238 | 95,971 | 120,158 | 120,158 |
+| 2 | distinct keys | 2,083 | 2,083 | 2,083 | 2,083 |
+| 3 | reduce shuffle bytes | 1,891,657 | 1,891,657 | none (map-only) | none (map-only) |
+| 3 | distinct keys | 2,937 | 2,937 | none | none |
+| 4 | map output records / bytes | 86,833 / 4,399,108 | 86,833 / 4,399,108 | 86,833 / 4,399,108 | 86,833 / 4,399,108 |
+| 4 | reduce shuffle bytes | 2,289,052 | 2,289,052 | 2,736,796 | 2,736,796 |
+
+**Reading the table**
+
+- **Step 1, the combiner matters a lot.** Without it every one of the 3.4 million map output records crosses the
+  network; with it only 87,936 (pairs) or 80,167 (stripes) do, a reduction of 39 to 43 times in records and of about 7
+  times in shuffle bytes (15.0 MB to 2.1 MB in pairs, 15.6 MB to 2.3 MB in stripes). The map output itself is
+  unchanged, because the combiner runs after the mapper has emitted it.
+- **Step 1, pairs vs stripes.** Without a combiner the two styles ship about the same bytes (15.0 vs 15.6 MB). Stripes
+  has 15% fewer keys (74,976 vs 87,936, one per `w1 w2` instead of one per trigram) but a 28% larger map output
+  (110 MB vs 86 MB), the same ratio as on the full corpus.
+- **Step 2, pairs:** the combiner cuts the records reaching the reducers from 175,872 to 6,839 (26 times) and the
+  shuffle from 845 KB to 96 KB.
+- **Step 2, stripes: no difference.** The stripes mapper already aggregates in memory (in-mapper combining), so it
+  emits only 6,829 records, and the combiner has nothing left to merge: 6,829 records in and out. The in-mapper
+  aggregation gives the benefit of a combiner without depending on Hadoop to run one, and it is why the stripes Step 2
+  with the combiner turned off is as cheap as pairs with it on.
+- **Step 3:** pairs has to shuffle 1.9 MB to join the trigrams with the table; stripes has no shuffle.
+- **Step 4** is the same job in both styles (same records and map output bytes); the shuffle bytes differ only through
+  the way the input is split into files.
+- **Sample, not full corpus.** These are 1.1% of the corpus, so absolute numbers are about 85 times smaller than in
+  Part 1. The ratios are what carry over: the combiner cut Step 1's records by 39 times on this sample (3,443,565 to
+  87,936) and by 39 times on the full corpus too (297,167,237 to 7,541,095, in Part 1), so the sample is
+  representative for this saving. The full-corpus no-combiner shuffle was not measured.
+
+**Step times** (EMR console, one run each; differences of a few seconds are noise, and the cluster start-up varies):
+
+| Step | Pairs, no combiner | Pairs, combiner | Stripes, no combiner | Stripes, combiner |
+|---|---|---|---|---|
+| 1 count | 2:45 | 2:51 | 3:02 | 4:13 |
+| 2 r table | 1:10 | 1:04 | 1:00 | 1:00 |
+| 3 probability | 1:16 | 1:16 | 0:46 | 0:42 |
+| 4 sort | 1:20 | 1:05 | 1:04 | 1:00 |
+| total | about 6:30 | about 6:15 | about 5:50 | about 6:55 |
+
+The combiner does not make these small runs faster: Step 1 took about the same with and without it. At this size the
+job is dominated by start-up, and the saving in shuffle bytes (13 MB) is too small to show in the time. The
+with/without-combiner comparison of Step 1 on other sample inputs by Shilat is in
+[step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
 
 ## Part 2: analysis (next-word predictions for 10 word pairs)
 
