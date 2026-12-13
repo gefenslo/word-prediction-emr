@@ -9,8 +9,8 @@ Computes P(w1 w2 w3) for every trigram in the Google Books English 3-gram corpus
 
 | Name | ID | Username |
 | --- | --- | --- |
-| Shilat Abuhatzira | 323105502 | |
-| Gefen Slodownik | 209189448 | |
+| Shilat Abuhatzira | 323105502 | shilatab@post.bgu.ac.il|
+| Gefen Slodownik | 209189448 | gefenslo@post.bgu.ac.il |
 
 ## Pipeline
 
