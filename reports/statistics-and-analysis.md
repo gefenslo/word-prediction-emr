@@ -1,4 +1,51 @@
-# Analysis: next-word predictions for 10 word pairs
+# Statistics and analysis (full-corpus runs)
+
+Both parts use the two full-corpus runs of 13 Dec 2026 (pairs and stripes, whole corpus of 1,823 splits, 9 instances,
+16 reducers, combiner on, final stop-word rule). Step times, filtering counters and the smaller test runs are in
+[run-results.md](run-results.md).
+
+## Part 1: statistics (map to reduce, pairs vs stripes)
+
+The numbers are Hadoop job counters of the full runs (`_COUNTERS.tsv`): records and bytes the mappers emit
+(`map output`), the bytes that cross the network to the reducers (`reduce shuffle bytes`, compressed) and the number
+of distinct keys the reducers receive (`reduce input groups`).
+
+| Step | Counter | Pairs | Stripes |
+|---|---|---|---|
+| 1 | map output records | 297,167,237 | 297,167,237 |
+| 1 | map output bytes | 7,466,304,478 | 9,546,475,137 |
+| 1 | combine output records | 7,541,095 | 6,897,555 |
+| 1 | reduce shuffle bytes | 186,262,500 | 203,319,381 |
+| 1 | reduce input groups (keys) | 7,541,053 | 2,740,199 |
+| 2 | map output records | 15,082,106 | 65,249 |
+| 2 | map output bytes | 258,932,506 | 3,488,714 |
+| 2 | combine output records | 65,342 | 65,249 |
+| 2 | reduce shuffle bytes | 952,493 | 1,110,394 |
+| 2 | reduce input groups (keys) | 12,722 | 12,722 |
+| 3 | map input records | 7,553,775 (Step 1 + table rows) | 7,541,053 (Step 1 only) |
+| 3 | reduce shuffle bytes | 141,984,283 | none (map-only) |
+| 3 | reduce input groups (keys) | 18,055 | none (map-only) |
+| 4 | map output records / bytes | 7,534,030 / 382,274,125 | 7,534,030 / 382,274,125 |
+| 4 | reduce shuffle bytes | 157,809,308 | 191,373,182 |
+
+**Reading the table**
+
+- **Step 1.** Both styles emit 297 million records, one per surviving trigram line. Stripes groups the third words of
+  a `w1 w2` prefix under one key, so it has 2.7 million keys instead of 7.5 million, but its map output is 28% larger in
+  bytes (a stripe carries the third words as strings) and its shuffle is about 9% larger. Probably most `w1 w2`
+  prefixes have only a few third words, so grouping saves little (not measured).
+- **Step 2.** In-mapper aggregation keeps the stripes mappers' output at 65,249 records instead of 15 million (and
+  3.5 MB instead of 259 MB). The shuffle is about the same size, because the pairs combiner already reduces its
+  records to 65,342.
+- **Step 3.** Stripes needs no shuffle: every mapper holds the 12,722-row r table. Pairs shuffles 142 MB to join the
+  trigrams with the table.
+- **Step 4** is the same job in both styles, with the same records and map output bytes. The shuffle bytes differ
+  (compressed size), probably because the input is split into files differently; it says nothing about pairs vs stripes.
+- **Without local aggregation.** Full-corpus runs with the combiner turned off were not done (cost). The comparison
+  with and without the combiner, for Step 1 on sample inputs, is in
+  [step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
+
+## Part 2: analysis (next-word predictions for 10 word pairs)
 
 Source: final output of the full-corpus pairs run with the punctuation stop-word rule (7,534,030 trigrams, sorted by `w1 w2` ascending, then probability descending).
 The stripes run on the same input gives byte-identical output, so the lists are the same for both styles.
