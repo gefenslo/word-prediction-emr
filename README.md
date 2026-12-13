@@ -31,6 +31,12 @@ P_del = (T01_r + T10_r) / (N * (N0_r + N1_r))
 
 N = total trigram instances after stop-word filtering, over both parts (Hadoop counter `N_TOTAL` in step 1).
 
+**Stop words:** a trigram is dropped if any of its words is in `resources/eng-stopwords.txt` (compared in
+lower case) **or** is a token without a single letter or digit (`.`, `;`, `(`, `"`, `--`, `—`, ...). The assignment
+allows a better list than the given one. Punctuation tokens carry no meaning: of the 34.8 million distinct trigrams
+the first full run kept, 78% contained one (the new run keeps 7.5 million). Punctuation lines are counted in
+`STOP_WORD_INPUT_LINES`.
+
 **Decisions from Meni (email, 2 Dec 2026):** a trigram's `r` is its total count over both parts,
 `r = r0 + r1`; `N` is the total over both parts; ignore 0/0 cases. In Step 3 a trigram whose `r`
 has no row in the Step 2 table (or with `N0_r + N1_r = 0`) is therefore **skipped** and counted in
@@ -159,11 +165,12 @@ only after its MapReduce job succeeds.
 - [ ] Confirm with Meni that "the stripes reducer may keep H_sum in memory" also covers the Step 2 table kept in
       memory by Step 3 stripes (4 numbers per distinct `r`). If not, switch Step 3 stripes to the pairs join.
 - [x] Step 3 gets N via `_N_TOTAL` and `dsp.ProbabilityStep`, preserving its argument contract.
-- [x] Skipped 0/0 trigrams on the full corpus: 25,161 of 34,818,404 (0.07%). The 12-of-13 on the 1,000-record test
-      was an artifact of the tiny sample.
+- [x] Skipped 0/0 trigrams on the full corpus: 7,023 of 7,541,053 (0.09%; 0.07% in the first run with the old stop-word
+      rule). The 12-of-13 on the 1,000-record test was an artifact of the tiny sample.
 - [x] Why are 15% of Step 1's input lines "malformed"? They are entries with only one or two words in the first
       column (a blank third token); dropping them is intended. See "Malformed input lines".
-- [ ] The probabilities of the full run sum to 0.70, not 1 (0.56 on the 20-split sample). Probably a consequence
+- [ ] The probabilities of the full run sum to 0.84, not 1 (0.70 in the first run with the old stop-word rule; 0.56
+      on the 20-split sample, old rule). Probably a consequence
       of using `r = r0 + r1` with a table keyed by single-part counts and of unseen trigrams having no output;
       to be explained in the analysis report.
 - [ ] Probability format: all values are below 1e-3, so `Double.toString` prints scientific notation.
@@ -177,56 +184,72 @@ only after its MapReduce job succeeds.
 - Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
   seen) before flushing, so its memory is bounded regardless of input size.
 - Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number
-  of different count values, not the number of n-grams. (Measured on the full corpus: 49,244 rows,
-  about 1 MB of text, for 34.8 million distinct trigrams.) Reason for doing this: it makes the job map-only, with no shuffle and
+  of different count values, not the number of n-grams. (Measured on the full corpus: 12,722 rows, well under
+  1 MB of text, for 7.5 million distinct trigrams; 49,244 rows for 34.8 million with the old stop-word rule.) Reason for doing this: it makes the job map-only, with no shuffle and
   no reducer that would receive the huge group of the most frequent small `r`.
 - Neither holds a table of r -> all its trigrams.
-- Stop-word list (a few hundred words) is held in each mapper.
+- Stop-word list (a few hundred words) is held in each mapper; the punctuation rule needs no memory.
 
-## Full-corpus run results (12 Dec 2026, pairs)
+## Full-corpus run results (13 Dec 2026, pairs, with the punctuation stop-word rule)
 
-Whole corpus (1,823 input splits), pairs style, combiner on. Cluster: 1 master + 8 core `m4.large`
-(`--instance-count 9`), 16 reducers (`--reducers 16`), emr-5.36.2. Only pairs was run on the full corpus;
-stripes was run on the 20-split sample below, where its outputs were identical to pairs.
+Whole corpus (1,823 input splits), pairs style, combiner on, stop words = list **plus** tokens without a letter
+or digit. Cluster: 1 master + 8 core `m4.large` (`--instance-count 9`), 16 reducers (`--reducers 16`),
+emr-5.36.2. This is the run behind the analysis report. An earlier full run (12 Dec, old stop-word rule) is
+compared at the end of this section. Stripes has not yet been run on the full corpus; on the 20-split sample
+below (old rule) its outputs were identical to pairs.
 
-| Step | Time (EMR console) | Same step on the 20-split sample (4 core nodes, 8 reducers) |
+| Step | Time (EMR console) | Same step on the 20-split sample (old rule; 4 core nodes, 8 reducers) |
 |---|---|---|
-| 1 count (1,823 map tasks) | 2 h 2 min | 3 min 14 s |
-| 2 r table | 1 min 28 s | 1 min 2 s |
-| 3 probability | 1 min 52 s | 1 min 20 s |
-| 4 sort | 3 min 22 s | 1 min 10 s |
-| total | about 2 h 9 min | 6 min 46 s |
+| 1 count (1,823 map tasks) | 1 h 47 min | 3 min 14 s |
+| 2 r table | 1 min 14 s | 1 min 2 s |
+| 3 probability | 1 min 50 s | 1 min 20 s |
+| 4 sort | 2 min 6 s | 1 min 10 s |
+| total | about 1 h 52 min | 6 min 46 s |
 
-Step 1 reads the whole corpus and dominates. Steps 2-4 work on the 34.8 million distinct trigrams that Step 1
-leaves and finish in minutes, although they handle about 85 times the trigrams of the sample: most of their time on
-the sample was fixed job startup.
+Step 1 reads the whole corpus and dominates. Steps 2-4 work on the 7.5 million distinct trigrams that Step 1
+leaves and finish in a couple of minutes each; most of that is fixed job startup.
 
 **Results:**
 
-- Step 1 read 12,368,376,963 records: 8,870,966,562 (71.7%) contained stop words, 1,868,195,127 (15.1%) were
-  dropped as malformed (see below), 1,629,215,274 (13.2%) were kept. After the combiner this is
-  **34,818,404 distinct trigrams**, and `N_TOTAL = 13,418,288,682`.
-- Step 2: the r table has **49,244 rows** (the largest `r` is 90,720,283).
-- Step 3: **34,793,243 probabilities**; 25,161 trigrams (**0.07%**) skipped as 0/0.
-  The probabilities lie between 1.3e-9 and 6.7e-5 and sum to 0.70 (all printed in scientific notation).
-- Step 4: 34,793,243 lines in 16 range-partitioned part files (1.3 GB): prefixes ascending, probability
-  descending inside a prefix (checked on two of the 16 files).
+- Step 1 read 12,368,376,963 records: 10,203,014,599 (82.5%) contained stop words (including punctuation tokens),
+  1,868,195,127 (15.1%) were dropped as malformed (see below), 297,167,237 (2.4%) were kept. After the combiner
+  this is **7,541,053 distinct trigrams**, and `N_TOTAL = 1,429,247,979`.
+- Step 2: the r table has **12,722 rows** (the largest `r` is 1,943,530).
+- Step 3: **7,534,030 probabilities**; 7,023 trigrams (**0.09%**) skipped as 0/0.
+  The probabilities lie between 2.1e-8 and 8.5e-5 and sum to 0.84 (all printed in scientific notation). One
+  trigram (`2009 Cengage Learning`) has P = 0.0: no other trigram has its `r` in the other part, so `T01 + T10 = 0`.
+- Step 4: 7,534,030 lines in 16 range-partitioned part files (307 MB): prefixes ascending, probability
+  descending inside a prefix.
 
 | Step | Counter | Pairs, full corpus |
 |---|---|---|
-| 1 | map output records / bytes | 1,629,215,274 / 32,652,689,103 |
-| 1 | combine output records | 34,818,651 |
-| 1 | reduce input groups (keys) | 34,818,404 |
-| 1 | reduce shuffle bytes | 690,949,822 |
-| 2 | map output records / bytes | 69,636,808 / 1,200,820,621 |
-| 2 | combine output records | 220,871 |
-| 2 | reduce input groups (keys) | 49,244 |
-| 2 | reduce shuffle bytes | 3,172,536 |
-| 3 | map input records (Step 1 + table rows) | 34,867,648 |
-| 3 | reduce input groups (keys) | 69,501 |
-| 3 | reduce shuffle bytes | 547,316,655 |
-| 4 | map output records / bytes | 34,793,243 / 1,596,848,548 |
-| 4 | reduce shuffle bytes | 589,016,069 |
+| 1 | map output records / bytes | 297,167,237 / 7,466,304,478 |
+| 1 | combine output records | 7,541,095 |
+| 1 | reduce input groups (keys) | 7,541,053 |
+| 1 | reduce shuffle bytes | 186,262,500 |
+| 2 | map output records / bytes | 15,082,106 / 258,932,506 |
+| 2 | combine output records | 65,342 |
+| 2 | reduce input groups (keys) | 12,722 |
+| 2 | reduce shuffle bytes | 952,493 |
+| 3 | map input records (Step 1 + table rows) | 7,553,775 |
+| 3 | reduce input groups (keys) | 18,055 |
+| 3 | reduce shuffle bytes | 141,984,283 |
+| 4 | map output records / bytes | 7,534,030 / 382,274,125 |
+| 4 | reduce shuffle bytes | 157,809,308 |
+
+**Effect of the punctuation rule** (same input, same cluster, first run = old stop-word rule):
+
+| | 12 Dec (old rule) | 13 Dec (new rule) |
+|---|---|---|
+| Lines with stop words | 8,870,966,562 (71.7%) | 10,203,014,599 (82.5%) |
+| Lines kept | 1,629,215,274 (13.2%) | 297,167,237 (2.4%) |
+| Distinct trigrams | 34,818,404 | 7,541,053 |
+| `N_TOTAL` | 13,418,288,682 | 1,429,247,979 |
+| r-table rows | 49,244 | 12,722 |
+| Skipped 0/0 | 25,161 (0.07%) | 7,023 (0.09%) |
+| Sum of P | 0.70 | 0.84 |
+| Final output | 1.3 GB | 307 MB |
+| Step 1 / total time | 2 h 2 min / about 2 h 9 min | 1 h 47 min / about 1 h 52 min |
 
 ### Malformed input lines
 
@@ -243,7 +266,8 @@ to the step's stdout.
 
 Input: 20 evenly spaced splits of the real corpus (`--sample-splits 20 --sample-records 1000000000`), i.e. 20 of
 its 1,823 splits (about 1.1%). Cluster: 1 master + 4 core `m4.large` (`--instance-count 5`), 8 reducers (`--reducers 8`),
-emr-5.36.2, combiner on. All four steps, pairs and stripes.
+emr-5.36.2, combiner on. All four steps, pairs and stripes. **These runs used the old stop-word rule** (before
+punctuation tokens became stop words), so their record counts are higher than a run with the current jar would give.
 
 **Pipeline results (identical in both styles):**
 
@@ -326,23 +350,24 @@ the full corpus, where the combiner and in-mapper combining should matter much m
 - Statistics: map→reduce records, their size, and number of keys — pairs and stripes, each with and without local aggregation.
   The counters are in the result tables above (full corpus for pairs, 20 splits for both styles).
 - Analysis: 10 word pairs, top 5 next words each, and whether they make sense. Source: the final output of the
-  full-corpus pairs run; also in [reports/analysis-word-pairs.md](reports/analysis-word-pairs.md). Words are
-  case-sensitive and punctuation marks count as words in this corpus. The comments are drafts.
+  full-corpus pairs run with the punctuation stop-word rule (13 Dec); also in
+  [reports/analysis-word-pairs.md](reports/analysis-word-pairs.md). Words are case-sensitive. The comments are drafts.
 
 | Word pair | Top 5 next words | Does it make sense? |
 |---|---|---|
-| public health | nurses, problem, officials, work, agencies | Sensible: public health nurses / officials / agencies. |
-| stock market | crash, crashed, prices, boom, ? | Sensible; "crash" first reflects the 1929 crash. |
-| social security | benefits, `.`, number, taxes, program | Sensible. |
-| human rights | abuses, groups, organizations, issues, `;` | Sensible: typical collocations. |
-| high school | class, level, boys, `(`, seniors | Mostly sensible; one punctuation token. |
-| blood pressure | `)`, cuff, `;`, control, readings | Medical terms fit; two punctuation tokens. |
-| air force | base, officer, officers, personnel, `)` | Sensible, singular and plural. |
-| supreme court | shall, `;`, held, justice, judges | Mixed; "shall" probably comes from legal texts. |
-| White House | Conference, staff, `(`, —, press | Sensible; case-sensitive ("white house" is a different pair). |
-| world war | `.`, `;`, `?`, —, II | Mostly punctuation; "II" is only fifth. |
+| public health | programs, officials, program, education, service | Sensible. |
+| stock market | prices, crashed, boom, collapse, speculation | Sensible; fits the history of the market. |
+| social security | program, programs, numbers, systems, payments | Sensible. |
+| human rights | groups, movement, law, record, policy | Sensible: typical collocations. |
+| high school | principal, building, dropouts, program, courses | Sensible. |
+| blood pressure | readings, falls, rises, monitoring, measurements | Sensible: medical usage. |
+| air force | base, officer, officers, personnel, units | Sensible, singular and plural. |
+| supreme court | shall, justice, held, judges, justices | Mostly sensible; "shall" probably comes from legal texts. |
+| White House | Office, conference, lawn, Press, grounds | Sensible; case-sensitive ("white house" is a different pair). |
+| world war | II, broke, began, came, brought | Sensible; only 64 continuations (mostly capitalised "World War"). |
 
-  The probabilities are small (1e-6 to 1e-7) because each is that of the whole trigram in the corpus, not of the
+  Before the punctuation rule, 9 of the 10 lists contained punctuation tokens (see the analysis report). The
+  probabilities are small (1e-6 to 1e-5) because each is that of the whole trigram in the corpus, not of the
   third word given the pair; only the order within a prefix matters.
 
 ## Working together
