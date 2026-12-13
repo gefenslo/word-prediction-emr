@@ -42,4 +42,14 @@ All three phrases hardly occur before 1920 and begin to rise around 1929-1930, s
 Only "collapse" has its main peak then; "crashed" is mostly used in books about later crises. The frequent
 continuations of `stock market` in our output therefore reflect several periods of the corpus, not only 1929.
 
+The same check for the top continuation of `world war`, which is `II` in our output:
+
+<img src="images/ngram-world-war-ii.png" width="300" alt="Ngram Viewer: world war II">
+
+*Google Books Ngram Viewer, same settings: world war II.*
+
+"world war II" is almost absent before about 1930, rises steeply from about 1940 and peaks around 1950
+(about 1.0e-5 %), then declines slowly until about 2010. This matches the war (1939-1945) and the books
+written about it in the following years, so `II` as the most likely word after `world war` is plausible.
+
 Probabilities are small (around 1e-6) because each is the probability of the whole trigram in the corpus, not of the third word given the pair; only the order within a prefix matters here.
