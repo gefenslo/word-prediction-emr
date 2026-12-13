@@ -172,19 +172,19 @@ only after its MapReduce job succeeds.
 - Neither holds a table of r -> all its trigrams.
 - Stop-word list (a few hundred words) is held in each mapper; the punctuation rule needs no memory.
 
-## Open questions
+## Output
 
-- [x] Which r goes in the final formula? Meni (2 Dec 2026): `r = r0 + r1`, N over both parts, ignore 0/0 (skipped).
-- [x] Step 3 gets N via `_N_TOTAL` and `dsp.ProbabilityStep`, preserving its argument contract.
-- [x] 0/0 trigrams are skipped: 0.09% on the full corpus.
-- [x] 15% of Step 1's input lines are "malformed": entries with only one or two words in the first column; dropping
-      them is intended.
-- [ ] Confirm that the reproducible per-line split documented above suits the assignment.
-- [ ] Confirm with Meni that "the stripes reducer may keep H_sum in memory" also covers the Step 2 table kept in
-      memory by Step 3 stripes (4 numbers per distinct `r`). If not, switch Step 3 stripes to the pairs join.
-- [ ] The probabilities of the full run sum to 0.84, not 1. Probably a consequence of using `r = r0 + r1` with a
-      table keyed by single-part counts and of unseen and skipped trigrams having no output; to be explained.
-- [ ] Probability format: all values are below 1e-3, so `Double.toString` prints scientific notation.
+Final output of the full-corpus run (stripes, 13 Dec 2026; 16 part files, sorted by `w1 w2` ascending, then
+probability descending; every line is `w1 w2 w3<TAB>P`):
+
+```
+s3://word-prediction-gefen-20261207/output/stripes/90dae07f-8d7f-42c3-a575-ab88aef7d355/final/
+```
+
+The pairs run of the same day produced a byte-identical output (concatenated part files; see
+[reports/run-results.md](reports/run-results.md)). The Step 1-3 output and the logs are under the same run ID in the
+bucket (`output/stripes/<run-id>/step1`, `step2`, `step3`, and `logs/<run-id>/`). The bucket is private to our AWS
+account and is deleted when the Learner Lab is reset.
 
 ## Reports
 
