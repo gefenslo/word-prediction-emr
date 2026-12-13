@@ -195,19 +195,23 @@ only after its MapReduce job succeeds.
 Whole corpus (1,823 input splits), pairs style, combiner on, stop words = list **plus** tokens without a letter
 or digit. Cluster: 1 master + 8 core `m4.large` (`--instance-count 9`), 16 reducers (`--reducers 16`),
 emr-5.36.2. This is the run behind the analysis report. An earlier full run (12 Dec, old stop-word rule) is
-compared at the end of this section. Stripes has not yet been run on the full corpus; on the 20-split sample
-below (old rule) its outputs were identical to pairs.
+compared at the end of this section. The same full run was also done in the **stripes** style (13 Dec, same cluster,
+reducers and jar): its final output is **byte-identical to pairs** (same 7,534,030 lines; the MD5 of all part files
+concatenated matches, and so do the Step 2 table, `N_TOTAL` and every counter of the filtering). Only the part-file
+boundaries differ, because the range partitioner picks them from a sample.
 
-| Step | Time (EMR console) | Same step on the 20-split sample (old rule; 4 core nodes, 8 reducers) |
-|---|---|---|
-| 1 count (1,823 map tasks) | 1 h 47 min | 3 min 14 s |
-| 2 r table | 1 min 14 s | 1 min 2 s |
-| 3 probability | 1 min 50 s | 1 min 20 s |
-| 4 sort | 2 min 6 s | 1 min 10 s |
-| total | about 1 h 52 min | 6 min 46 s |
+| Step | Pairs (EMR console) | Stripes (EMR console) | Pairs on the 20-split sample (old rule; 4 core nodes, 8 reducers) |
+|---|---|---|---|
+| 1 count (1,823 map tasks) | 1 h 47 min | 1 h 58 min | 3 min 14 s |
+| 2 r table | 1 min 14 s | 2 min 0 s | 1 min 2 s |
+| 3 probability | 1 min 50 s | 1 min 8 s | 1 min 20 s |
+| 4 sort | 2 min 6 s | 1 min 56 s | 1 min 10 s |
+| total | about 1 h 52 min | about 2 h 3 min | 6 min 46 s |
 
 Step 1 reads the whole corpus and dominates. Steps 2-4 work on the 7.5 million distinct trigrams that Step 1
-leaves and finish in a couple of minutes each; most of that is fixed job startup.
+leaves and finish in a couple of minutes each; most of that is fixed job startup. Stripes is about 10 minutes slower
+in Step 1 (bigger map output, see below) and faster in Step 3, which is map-only. Each style was run once, so
+differences of a few minutes may also be cluster noise.
 
 **Results:**
 
@@ -236,6 +240,35 @@ leaves and finish in a couple of minutes each; most of that is fixed job startup
 | 3 | reduce shuffle bytes | 141,984,283 |
 | 4 | map output records / bytes | 7,534,030 / 382,274,125 |
 | 4 | reduce shuffle bytes | 157,809,308 |
+
+**Pairs vs stripes, full corpus** (combiner on; stripes counters from the 13 Dec stripes run):
+
+| Step | Counter | Pairs | Stripes |
+|---|---|---|---|
+| 1 | map output records | 297,167,237 | 297,167,237 |
+| 1 | map output bytes | 7,466,304,478 | 9,546,475,137 |
+| 1 | combine output records | 7,541,095 | 6,897,555 |
+| 1 | reduce input groups (keys) | 7,541,053 | 2,740,199 |
+| 1 | reduce shuffle bytes | 186,262,500 | 203,319,381 |
+| 2 | map output records / bytes | 15,082,106 / 258,932,506 | 65,249 / 3,488,714 |
+| 2 | reduce input groups (keys) | 12,722 | 12,722 |
+| 2 | reduce shuffle bytes | 952,493 | 1,110,394 |
+| 3 | records shuffled to reducers | 7,553,775 (141,984,283 bytes) | none: map-only |
+| 4 | reduce shuffle bytes | 157,809,308 | 191,373,182 |
+
+- **Step 1:** stripes groups all third words of a `w1 w2` prefix under one key, so it has 2.7 million keys instead of
+  7.5 million, but its map output is 28% larger in bytes (a stripe carries the third words as strings) and its
+  shuffle is about 9% larger. Probably most `w1 w2` prefixes have only a few third words, so grouping saves little
+  (not measured).
+- **Step 2:** in-mapper aggregation keeps the stripes mappers' output at 65,249 records instead of 15 million, but
+  the shuffle is about the same size, since the pairs combiner already reduces its records to 65,342.
+- **Step 3:** stripes needs no shuffle, because every mapper holds the 12,722-row r table; pairs shuffles the trigrams
+  to a reducer for the join.
+- **Step 4** is the same job in both styles with the same 7,534,030 records and the same map output bytes
+  (382,274,125); the shuffle bytes differ (compressed size), probably because the input is split into files
+  differently. It says nothing about pairs vs stripes.
+- Full-corpus runs with the combiner turned off were not done (cost). The with/without-combiner comparison for
+  Step 1 is in `reports/step1-local-statistics.md` and `reports/step1-emr-statistics.md` (sample runs).
 
 **Effect of the punctuation rule** (same input, same cluster, first run = old stop-word rule):
 
@@ -348,7 +381,9 @@ the full corpus, where the combiner and in-mapper combining should matter much m
 ## Reports (fill in)
 
 - Statistics: map→reduce records, their size, and number of keys — pairs and stripes, each with and without local aggregation.
-  The counters are in the result tables above (full corpus for pairs, 20 splits for both styles).
+  The counters are in the result tables above: full corpus for both styles (combiner on) and 20 splits for both
+  styles (combiner on, old stop-word rule). With vs without combiner: `reports/step1-local-statistics.md` and
+  `reports/step1-emr-statistics.md` (Step 1, sample runs).
 - Analysis: 10 word pairs, top 5 next words each, and whether they make sense. Source: the final output of the
   full-corpus pairs run with the punctuation stop-word rule (13 Dec); also in
   [reports/analysis-word-pairs.md](reports/analysis-word-pairs.md). Words are case-sensitive. The comments are drafts.

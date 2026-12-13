@@ -1,6 +1,7 @@
 # Analysis: next-word predictions for 10 word pairs
 
 Source: final output of the full-corpus pairs run with the punctuation stop-word rule (7,534,030 trigrams, sorted by `w1 w2` ascending, then probability descending).
+The stripes run on the same input gives byte-identical output, so the lists are the same for both styles.
 Each list is the first five lines for the prefix. Words are case-sensitive. Tokens without a letter or digit (`.`, `;`, `(`, ...) are stop words, so no trigram contains punctuation.
 
 | Word pair | Continuations in the output | Top 5 next words (probability) | Does it make sense? (draft) |
