@@ -1,19 +1,21 @@
 # Analysis: next-word predictions for 10 word pairs
 
-Source: final output of the full-corpus pairs run (34,793,243 trigrams, sorted by `w1 w2` ascending, then probability descending).
-Each list is the first five lines for the prefix. Words are case-sensitive, and punctuation marks count as words in this corpus.
+Source: final output of the full-corpus pairs run with the punctuation stop-word rule (7,534,030 trigrams, sorted by `w1 w2` ascending, then probability descending).
+Each list is the first five lines for the prefix. Words are case-sensitive. Tokens without a letter or digit (`.`, `;`, `(`, ...) are stop words, so no trigram contains punctuation.
 
 | Word pair | Continuations in the output | Top 5 next words (probability) | Does it make sense? (draft) |
 |---|---|---|---|
-| public health | 675 | `nurses` (1.66e-06), `problem` (1.63e-06), `officials` (1.29e-06), `work` (1.22e-06), `agencies` (1.14e-06) | Sensible: public health nurses / officials / agencies. |
-| stock market | 358 | `crash` (2.04e-06), `crashed` (2.91e-07), `prices` (2.87e-07), `boom` (2.11e-07), `?` (1.73e-07) | Sensible; "crash" first reflects the 1929 crash, and "crashed" also appears. |
-| social security | 268 | `benefits` (2.19e-06), `.` (2e-06), `number` (1.91e-06), `taxes` (8.63e-07), `program` (7.89e-07) | Sensible: social security benefits / number / taxes / program. |
-| human rights | 529 | `abuses` (1.9e-06), `groups` (8.48e-07), `organizations` (7.91e-07), `issues` (7.75e-07), `;` (7.65e-07) | Sensible: human rights abuses / groups / organizations / issues. |
-| high school | 1760 | `class` (3.28e-06), `level` (2e-06), `boys` (1.98e-06), `(` (1.81e-06), `seniors` (1.61e-06) | Mostly sensible (class, level, boys, seniors); one punctuation token. |
-| blood pressure | 772 | `)` (1.42e-06), `cuff` (1.26e-06), `;` (1.24e-06), `control` (1.11e-06), `readings` (8.85e-07) | Medical terms make sense (cuff, control, readings); two punctuation tokens. |
-| air force | 314 | `base` (2.72e-07), `officer` (2.15e-07), `officers` (1.84e-07), `personnel` (1.54e-07), `)` (1.39e-07) | Sensible: air force base / officer(s) / personnel. |
-| supreme court | 169 | `shall` (5.07e-07), `;` (3.65e-07), `held` (3.01e-07), `justice` (2.31e-07), `judges` (2.1e-07) | Mixed: justice, judges, held fit; "shall" probably comes from legal texts. |
-| White House | 1409 | `Conference` (3.51e-06), `staff` (2.48e-06), `(` (1.13e-06), `—` (9.29e-07), `press` (8.5e-07) | Sensible (Conference, staff, press). Case-sensitive: "white house" is a different pair. |
-| world war | 76 | `.` (4.15e-06), `;` (1.72e-07), `?` (1.16e-07), `—` (1.14e-07), `II` (9.52e-08) | Mostly punctuation; "II" is only fifth. |
+| public health | 652 | `programs` (8.87e-06), `officials` (8.83e-06), `program` (5.69e-06), `education` (5.43e-06), `service` (5.27e-06) | Sensible: public health programs / officials / education / service. |
+| stock market | 346 | `prices` (3.85e-06), `crashed` (2.07e-06), `boom` (1.89e-06), `collapse` (1.41e-06), `speculation` (1.24e-06) | Sensible; crashed / boom / collapse / speculation fit the history of the stock market. |
+| social security | 250 | `program` (7.66e-06), `programs` (5.86e-06), `numbers` (3.71e-06), `systems` (3.4e-06), `payments` (3.36e-06) | Sensible: social security program / numbers / payments. |
+| human rights | 511 | `groups` (7.88e-06), `movement` (6.38e-06), `law` (4.84e-06), `record` (3.57e-06), `policy` (3.46e-06) | Sensible: human rights groups / movement / law / record / policy. |
+| high school | 1726 | `principal` (9.04e-06), `building` (8.17e-06), `dropouts` (7.34e-06), `program` (7.05e-06), `courses` (7.03e-06) | Sensible: high school principal / building / dropouts / courses. |
+| blood pressure | 748 | `readings` (9.06e-06), `falls` (5.72e-06), `rises` (5.02e-06), `monitoring` (4.31e-06), `measurements` (3.88e-06) | Sensible: medical usage (readings, falls, rises, monitoring, measurements). |
+| air force | 302 | `base` (2.81e-06), `officer` (1.92e-06), `officers` (1.7e-06), `personnel` (1.62e-06), `units` (1.29e-06) | Sensible: air force base / officer(s) / personnel / units. |
+| supreme court | 157 | `shall` (4.11e-06), `justice` (2.55e-06), `held` (2.21e-06), `judges` (2.02e-06), `justices` (1.82e-06) | Mostly sensible: justice, held, judges, justices fit; "shall" probably comes from legal texts (e.g. "the Supreme Court shall ..."). |
+| White House | 1386 | `Office` (8.64e-06), `conference` (3.98e-06), `lawn` (3.97e-06), `Press` (3.71e-06), `grounds` (2.84e-06) | Sensible: White House Office / conference / lawn / Press / grounds. Case-sensitive: "white house" is a different pair. |
+| world war | 64 | `II` (9.01e-07), `broke` (5.24e-07), `began` (3.48e-07), `came` (2.8e-07), `brought` (2.57e-07) | Sensible: "world war II", "world war broke out / began / came". Few continuations (64) because the corpus is mostly capitalised "World War". |
 
-Probabilities are small (around 1e-6 to 1e-7) because each is the probability of the whole trigram in the corpus, not of the third word given the pair; only the order within a prefix matters here.
+**Comparison with the first full run (old stop-word list, punctuation allowed):** there, punctuation tokens made up part of the top 5 for 9 of the 10 pairs (all except `public health`) (`world war` had a `.` first and "II" only fifth; `blood pressure` had `)` first). With the punctuation rule every top-5 list consists of words, and the results are clearly more meaningful (for example `world war II` is now first, `high school principal` replaced `high school class`).
+
+Probabilities are small (around 1e-6) because each is the probability of the whole trigram in the corpus, not of the third word given the pair; only the order within a prefix matters here.
