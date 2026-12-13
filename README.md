@@ -163,7 +163,9 @@ only after its MapReduce job succeeds.
 - Pairs: no memory assumptions. Step 1 and Step 2 sum numbers while streaming the values; Step 3 uses a
   secondary sort so the single Step 2 row of an `r` arrives first and the trigrams stream past it.
 - Stripes, Step 1: the reducer holds one H_sum (the w3 -> counts stripe for a single w1 w2) in memory,
-  because …
+  because its size is bounded by the number of different third words of one prefix, not by the corpus. Measured
+  on the full corpus: 2.7 million prefixes with 7.5 million trigrams in total, so 2.75 third words on average, and
+  at most 9,684 for the largest (`New York`). One such stripe is a few hundred KB at most.
 - Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
   seen) before flushing, so its memory is bounded regardless of input size.
 - Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number

@@ -32,8 +32,10 @@ of distinct keys the reducers receive (`reduce input groups`).
 
 - **Step 1.** Both styles emit 297 million records, one per surviving trigram line. Stripes groups the third words of
   a `w1 w2` prefix under one key, so it has 2.7 million keys instead of 7.5 million, but its map output is 28% larger in
-  bytes (a stripe carries the third words as strings) and its shuffle is about 9% larger. Probably most `w1 w2`
-  prefixes have only a few third words, so grouping saves little (not measured).
+  bytes (a stripe carries the third words as strings) and its shuffle is about 9% larger. Grouping saves little
+  because most `w1 w2` prefixes have only a few third words: in the final output there are 2,739,946 prefixes for
+  7,534,030 trigrams, an average of 2.75 per prefix (the largest is `New York` with 9,684). A stripe with so few
+  entries is hardly smaller than its entries as separate pairs, and it carries the overhead of the map structure.
 - **Step 2.** In-mapper aggregation keeps the stripes mappers' output at 65,249 records instead of 15 million (and
   3.5 MB instead of 259 MB). The shuffle is about the same size, because the pairs combiner already reduces its
   records to 65,342.
