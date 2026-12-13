@@ -34,10 +34,23 @@ public class StopWords {
         return sw;
     }
 
-    /** True if any of the words is a stop word. */
+    /**
+     * True if any of the words is a stop word: a word of the list, or a token without a single letter
+     * or digit (".", ";", "(", "\"", "--", ...). The assignment allows a better list than the given one;
+     * punctuation tokens carry no meaning and made up 77% of the trigrams of the first full run.
+     */
     public boolean containsAny(String[] ngram) {
         for (String w : ngram) {
-            if (words.contains(w.toLowerCase())) return true;
+            if (!hasLetterOrDigit(w) || words.contains(w.toLowerCase())) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasLetterOrDigit(String word) {
+        for (int i = 0; i < word.length(); ) {
+            int codePoint = word.codePointAt(i);
+            if (Character.isLetterOrDigit(codePoint)) return true;
+            i += Character.charCount(codePoint);
         }
         return false;
     }
