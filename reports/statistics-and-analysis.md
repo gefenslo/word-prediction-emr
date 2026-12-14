@@ -2,7 +2,40 @@
 
 Both parts use the two full-corpus runs of 13 Dec 2026 (pairs and stripes, whole corpus of 1,823 splits, 9 instances,
 16 reducers, combiner on, final stop-word rule). Step times, filtering counters and the smaller test runs are in
-[run-results.md](run-results.md).
+[run-results.md](run-results.md). The with/without local aggregation comparison (Part 1b) uses a 20-split sample.
+
+## Bottom lines (statistics)
+
+1. **The result never depends on the style or on local aggregation.** Pairs and stripes wrote byte-identical final output
+   on the full corpus, and all five sample runs (combiner on, combiner off, all local aggregation off) did too.
+   Everything below is about cost, not about correctness.
+2. **Local aggregation is what saves network traffic.** In Step 1 the combiner reduces the records that reach the
+   reducers by 39 times, on the sample and on the full corpus alike, and the shuffle by about 7 times on the sample
+   (15.0 MB to 2.1 MB in pairs). In stripes Step 2 the in-mapper aggregation plays the same role: without it the mappers
+   emit 175,872 records instead of 6,829 and the shuffle grows 8.6 times.
+3. **Stripes does not win in Step 1 here.** It has far fewer keys (2.7 million instead of 7.5 million on the full corpus)
+   but a 28% larger map output and a 9% larger shuffle, and its Step 1 took about 10 minutes longer. The reason is
+   that a `w1 w2` prefix has only 2.75 distinct third words on average, so a stripe groups very little.
+4. **Stripes wins in Step 3.** The map-only job with the r table in memory has no shuffle at all (pairs shuffles
+   142 MB on the full corpus) and ran faster (1:08 against 1:50). The price is the assumption that the table, 12,722
+   rows, fits in every mapper's memory; Meni has not yet confirmed that this is allowed.
+5. **Step 1 dominates the time.** It took 1 h 47 min (pairs) and 1 h 58 min (stripes) of about 2 hours in total;
+   Steps 2 to 4 take a few minutes each. On the small samples local aggregation saved bytes but no time, because job
+   start-up dominates there.
+
+## Bottom lines (analysis)
+
+1. **The predictions make sense.** For all 10 word pairs the top five next words are natural collocations (for example
+   `high school principal / building / courses`, `blood pressure readings`, `world war II`). The one odd entry is
+   `shall` after `supreme court`, probably from legal texts.
+2. **The punctuation rule removed the noise.** Before it, 9 of the 10 top-five lists contained punctuation tokens
+   (`world war .`, `blood pressure )`); now none does and the lists are clearly more meaningful.
+3. **Only the order is meaningful.** Each probability is that of the whole trigram in the corpus (around 1e-6), not of
+   the third word given the pair, so the lists should be read by rank. The order probably follows how common each
+   trigram is (we did not check this separately).
+4. **The Ngram Viewer check agrees with the history.** "stock market collapse" peaks around 1930, "crashed" mostly in
+   2005-2008, and "world war II" around 1950. This is an outside check on a newer edition of the data, since our
+   output has no year.
 
 ## Part 1: statistics (map to reduce, pairs vs stripes)
 
@@ -140,25 +173,6 @@ Local aggregation does not make these small runs faster: Step 1 took about the s
 Step 2. At this size the job is dominated by start-up, and the saving in shuffle bytes (13 MB in Step 1) is too small
 to show in the time. The with/without-combiner comparison of Step 1 on other sample inputs by Shilat is in
 [step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
-
-### Bottom line of the statistics
-
-1. **The result never depends on the style or on local aggregation.** Pairs and stripes wrote byte-identical final output
-   on the full corpus, and all five sample runs (combiner on, combiner off, all local aggregation off) did too.
-   Everything below is about cost, not about correctness.
-2. **Local aggregation is what saves network traffic.** In Step 1 the combiner reduces the records that reach the
-   reducers by 39 times, on the sample and on the full corpus alike, and the shuffle by about 7 times on the sample
-   (15.0 MB to 2.1 MB in pairs). In stripes Step 2 the in-mapper aggregation plays the same role: without it the mappers
-   emit 175,872 records instead of 6,829 and the shuffle grows 8.6 times.
-3. **Stripes does not win in Step 1 here.** It has far fewer keys (2.7 million instead of 7.5 million on the full corpus)
-   but a 28% larger map output and a 9% larger shuffle, and its Step 1 took about 10 minutes longer. The reason is
-   that a `w1 w2` prefix has only 2.75 distinct third words on average, so a stripe groups very little.
-4. **Stripes wins in Step 3.** The map-only job with the r table in memory has no shuffle at all (pairs shuffles
-   142 MB on the full corpus) and ran faster (1:08 against 1:50). The price is the assumption that the table, 12,722
-   rows, fits in every mapper's memory; Meni has not yet confirmed that this is allowed.
-5. **Step 1 dominates the time.** It took 1 h 47 min (pairs) and 1 h 58 min (stripes) of about 2 hours in total;
-   Steps 2 to 4 take a few minutes each. On the small samples local aggregation saved bytes but no time, because job
-   start-up dominates there.
 
 ## Part 2: analysis (next-word predictions for 10 word pairs)
 
