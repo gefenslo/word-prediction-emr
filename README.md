@@ -31,6 +31,15 @@ P_del = (T01_r + T10_r) / (N * (N0_r + N1_r))
 
 N = total trigram instances after stop-word filtering, over both parts (Hadoop counter `N_TOTAL` in step 1).
 
+**Which `r` and the 0/0 case.** Following Meni's clarification (email, 2 Dec 2026), the `r` used for a trigram in
+Step 3 is its total count over both parts, `r = r0 + r1`; `N` is the total over both parts; undefined 0/0 cases are
+ignored. A trigram whose `r` has no row in the Step 2 table (or whose row has `N0_r + N1_r = 0`) is therefore
+**skipped** and counted in the Hadoop counter `SKIPPED_ZERO_DENOMINATOR`; it does not appear in the output. A
+trigram whose row exists but has a zero numerator (`T01_r + T10_r = 0`) gets `P = 0` and is kept. The remaining
+estimates are not renormalized, so their sum is below 1 (0.84 on the full corpus, see
+[reports/run-results.md](reports/run-results.md)). `P` is an estimate for the whole trigram, not a conditional
+probability normalized separately for each `w1 w2` prefix.
+
 **Stop words:** a trigram is dropped if any of its words is in `resources/eng-stopwords.txt` (compared in
 lower case) **or** is a token without a single letter or digit (`.`, `;`, `(`, `"`, `--`, `—`, ...). The assignment
 allows a better list than the given one. Punctuation tokens carry no meaning (see
@@ -44,7 +53,9 @@ Step 2 and Step 3 (shared formula code: `dsp/common/DeletedEstimation.java`):
 - **Step 2**, both styles, one row per `r` from Step 1's `(r0, r1)`: key `r0` gets `N0 += 1, T01 += r1`;
   key `r1` gets `N1 += 1, T10 += r0`. Pairs: one small record per contribution. Stripes: the mapper
   aggregates in memory (flushed at 100,000 rows) and emits one `{N0, T01, N1, T10}` stripe per `r`.
-  Both have a combiner (`-Duse.combiner=false` turns it off).
+  Both have a Hadoop combiner (`-Duse.combiner=false` turns it off). Stripes additionally supports
+  `-Duse.inmapper.combining=false`: it then emits two singleton stripes per input trigram and accumulates nothing
+  across records. The defaults are unchanged.
 - **Step 3 pairs**: reduce-side join on `r`. The key is `(r, tag)`, sorted so the Step 2 row of an `r`
   arrives first and the trigrams then stream past it; no group is held in memory.
 - **Step 3 stripes**: map-only. Every mapper loads the whole Step 2 table (4 numbers per *distinct*
@@ -147,7 +158,9 @@ scripts/run-local.sh chain     # Steps 1-4 on sample/sample-3gram.txt, both styl
    `--input <path>` replaces the full corpus with a small test input.
    `--instance-count <n>` sets the cluster size (default 2 = 1 master + 1 core node; n counts the master) and
    `--reducers <n>` sets the reducer count of Steps 1-4 (default: each step's own; Step 3 stripes is map-only
-   and ignores it). `--no-combiner` turns the combiners of Steps 1 and 2 off (for the with/without statistics).
+   and ignores it). `--no-combiner` turns only the Hadoop combiners of Steps 1 and 2 off. `--no-local-aggregation`
+   also turns off the in-mapper aggregation of stripes Step 2, i.e. all cross-record local aggregation (for the
+   with/without statistics).
    Example for a bigger run:
    `dsp.Launcher pairs s3://<bucket> --submit --instance-count 9 --reducers 16`.
 6. **Test on a small input first. Terminate the cluster and clean up S3 when done.**
@@ -166,8 +179,9 @@ only after its MapReduce job succeeds.
   because its size is bounded by the number of different third words of one prefix, not by the corpus. Measured
   on the full corpus: 2.7 million prefixes with 7.5 million trigrams in total, so 2.75 third words on average, and
   at most 9,684 for the largest (`New York`). One such stripe is a few hundred KB at most.
-- Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
-  seen) before flushing, so its memory is bounded regardless of input size.
+- Stripes, Step 2: each mapper holds at most 100,001 rows of 4 numbers (one per distinct `r` it has
+  seen) before flushing at the 100,000-row threshold (one input can add two new keys), so its memory is bounded
+  regardless of input size. With in-mapper aggregation disabled it keeps no table entries across records.
 - Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number
   of different count values, not the number of n-grams (12,722 rows on the full corpus, see
   [reports/run-results.md](reports/run-results.md)). Reason for doing this: it makes the job map-only, with no
@@ -177,17 +191,21 @@ only after its MapReduce job succeeds.
 
 ## Output
 
-Final output of the full-corpus run (stripes, 13 Dec 2026; 16 part files, sorted by `w1 w2` ascending, then
-probability descending; every line is `w1 w2 w3<TAB>P`):
+**Attached to the submission:** the folder `output/` of the zip holds the final output of the full-corpus run
+(stripes, 13 Dec 2026): 16 part files `output/final/part-r-00000` ... `part-r-00015`, 7,534,030 lines in total
+(307 MB uncompressed), sorted by `w1 w2` ascending, then probability descending; every line is
+`w1 w2 w3<TAB>P`. Read the part files in name order to get the global order. `output/final/_N_TOTAL` holds N
+and `output/counters/` the Hadoop counters of the four steps (`_COUNTERS.tsv`).
+
+The same output is in S3 (it is deleted if the Learner Lab is reset, and the bucket is private to our AWS account):
 
 ```
 s3://word-prediction-gefen-20261207/output/stripes/90dae07f-8d7f-42c3-a575-ab88aef7d355/final/
 ```
 
 The pairs run of the same day produced a byte-identical output (concatenated part files; see
-[reports/run-results.md](reports/run-results.md)). The Step 1-3 output and the logs are under the same run ID in the
-bucket (`output/stripes/<run-id>/step1`, `step2`, `step3`, and `logs/<run-id>/`). The bucket is private to our AWS
-account and is deleted when the Learner Lab is reset.
+[reports/run-results.md](reports/run-results.md)), so only one copy is attached. The Step 1-3 output and the logs are
+under the same run ID in the bucket (`output/stripes/<run-id>/step1`, `step2`, `step3`, and `logs/<run-id>/`).
 
 ## Reports
 

@@ -33,7 +33,9 @@ import java.util.HashMap;
  * two records per trigram.
  * Memory: the mapper holds 4 numbers per distinct r, never a list of n-grams, and is flushed
  * whenever it reaches FLUSH_LIMIT rows, so it is bounded however large the input is.
- * Switch the combiner off with -Duse.combiner=false.
+ * Switch the Hadoop combiner off with -Duse.combiner=false. Independently switch
+ * in-mapper aggregation off with -Duse.inmapper.combining=false; that mode emits
+ * two singleton stripes per input trigram and keeps no cross-record state.
  */
 public class Step2RTable {
     private static final int FLUSH_LIMIT = 100_000;
@@ -62,6 +64,12 @@ public class Step2RTable {
 
     public static class Map extends Mapper<LongWritable, Text, LongWritable, MapWritable> {
         private final HashMap<Long, long[]> table = new HashMap<>();
+        private boolean inMapperCombining;
+
+        @Override
+        protected void setup(Context context) {
+            inMapperCombining = context.getConfiguration().getBoolean("use.inmapper.combining", true);
+        }
 
         @Override
         protected void map(LongWritable key, Text value, Context context) throws IOException, InterruptedException {
@@ -77,14 +85,19 @@ public class Step2RTable {
                 context.getCounter(Counters.MALFORMED_STEP_INPUT_LINES).increment(1);
                 return;
             }
-            add(r0, new long[] {1, r1, 0, 0});
-            add(r1, new long[] {0, 0, 1, r0});
-            if (table.size() >= FLUSH_LIMIT) flush(context);
+            if (inMapperCombining) {
+                add(r0, new long[] {1, r1, 0, 0});
+                add(r1, new long[] {0, 0, 1, r0});
+                if (table.size() >= FLUSH_LIMIT) flush(context);
+            } else {
+                context.write(new LongWritable(r0), toStripe(new long[] {1, r1, 0, 0}));
+                context.write(new LongWritable(r1), toStripe(new long[] {0, 0, 1, r0}));
+            }
         }
 
         @Override
         protected void cleanup(Context context) throws IOException, InterruptedException {
-            flush(context);
+            if (inMapperCombining) flush(context);
         }
 
         private void add(long r, long[] contribution) {
