@@ -169,6 +169,34 @@ Step 1 (earlier run, same sample): the combiner cut 799 map output records to 13
 
 These numbers come from 13 trigrams, so they only show that the pipeline works.
 
+## Step 4 sort balance (full corpus, 13 Dec 2026)
+
+Step 4 range-partitions the probabilities into 16 reducers using boundaries taken from a sample of the input.
+The output is globally ordered either way, but how evenly the records are spread depends on the sample.
+
+| Run | Largest part file | Records in it | Share | Other 15 parts |
+|---|---|---|---|---|
+| pairs, cloud | `part-r-00002` | 663,518 | 8.8% | 389,043 to 652,499 records |
+| stripes, cloud | `part-r-00015` | 7,194,681 | 95.5% | 11,309 to 39,573 records |
+| stripes, attached output, re-sorted locally | `part-r-00001` | 628,975 | 8.35% | 367,870 and others, see `reports/final-output-validation.json` |
+
+Measured: in the stripes run one reducer received 95.5% of the 7,534,030 records. The pairs run was balanced. Both
+runs produced the same bytes when the part files are concatenated, so only the distribution over the part files
+differed. In the stripes cloud run Step 4 still took 1:56 h (pairs: 2:06 h), so the imbalance did not make it slower
+at this size, but it means one reducer did almost all of the sorting work.
+
+Hypothesis (not checked: the Step 3 output of the stripes run was not inspected): the original sampler took the same
+number of records from every input file. The stripes Step 3 is map-only, so its output files differ a lot in size,
+while the pairs Step 3 has 16 reducers and similar-sized files. Equal sampling from small and large files
+over-represents the small ones, which puts all boundaries too low.
+
+Fix: Step 4's sampler now samples in proportion to bytes (64 windows of up to 512 records, at most 10,000 sampled
+prefixes, valid Hadoop splits for compressed input). `scripts/test-sort.py` reproduces the problem with eight small
+shards and one large shard: the largest part now holds 14.5% of the records, and the output equals an independent
+Python sort. The attached output was re-sorted locally with the new sampler (16 reducers, same 7,534,030 records,
+concatenated SHA-256 `f03b20f1ddd850bb7ef71a45a74afc0f8b5c510312d40aab4e7cb93a5ff1433c`, MD5
+`df14272742bd55e4d6488ee0a8966a5f`, equal to the cloud output). The fixed sampler has not been run on EMR.
+
 ## Operational notes
 
 - The AWS Learner Lab allows at most 9 running EC2 instances across all services, so a 9-instance cluster uses the

@@ -18,7 +18,7 @@ fi
 mvn -B -q compile
 mvn -B -q dependency:build-classpath -Dmdep.includeScope=compile -Dmdep.outputFile=target/classpath.txt
 CP="target/classes:$(cat target/classpath.txt)"
-export LC_ALL=C
+export LC_ALL=C.UTF-8
 
 work="out/local-$mode"
 rm -rf "$work"

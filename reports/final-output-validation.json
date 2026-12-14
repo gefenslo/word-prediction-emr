@@ -1,0 +1,111 @@
+{
+  "records": 7534030,
+  "N_TOTAL": 1429247979,
+  "sha256": "f03b20f1ddd850bb7ef71a45a74afc0f8b5c510312d40aab4e7cb93a5ff1433c",
+  "md5": "df14272742bd55e4d6488ee0a8966a5f",
+  "origin": "Google Books full-corpus Stripes run, 13 Dec 2026; sorted locally on 14 Dec 2026",
+  "cloud_pairs_equality": "Reported by the authors; raw pairs output is not included. Use --compare-final to verify independently.",
+  "parts": [
+    {
+      "file": "part-r-00000",
+      "records": 427072,
+      "bytes": 14912678,
+      "sha256": "94ec05b2a2726eb64c6d52268c4d28473ee01a800d00cb0340a1c45b51b9cb3b"
+    },
+    {
+      "file": "part-r-00001",
+      "records": 628975,
+      "bytes": 25870187,
+      "sha256": "f400e2062df019e52fce7123717e718f23f31e992b48c92e52992ce371ac205e"
+    },
+    {
+      "file": "part-r-00002",
+      "records": 419901,
+      "bytes": 17909384,
+      "sha256": "46bccf2d81b7c5f426d92c387213e27462d94e796a65b1677f676e2f27a4e317"
+    },
+    {
+      "file": "part-r-00003",
+      "records": 367870,
+      "bytes": 15510331,
+      "sha256": "27d98cd2d2cf80b94e7ef0217a6510a4fd3173fdc8863e4809e7043c54a806d9"
+    },
+    {
+      "file": "part-r-00004",
+      "records": 628801,
+      "bytes": 27084874,
+      "sha256": "3ae53f4d60238e3aacb2b1182834c1f93b9214b5e3e052ab58c4f5e4bc9d5c11"
+    },
+    {
+      "file": "part-r-00005",
+      "records": 381592,
+      "bytes": 16496089,
+      "sha256": "e2025d4fc7f3b9d0c2a39900b34f1c930a5959424d9886efd2f6ac23e32e19dd"
+    },
+    {
+      "file": "part-r-00006",
+      "records": 436480,
+      "bytes": 19467214,
+      "sha256": "679ff7ce84e6565aff4a589b1ebfdb1b0587ccc4861675bdab0a76bc5f40f0bc"
+    },
+    {
+      "file": "part-r-00007",
+      "records": 474659,
+      "bytes": 21038967,
+      "sha256": "6c96194f0affa7b0db5dc116378bac2859fa818d466f7b9a36c52e45e72984e0"
+    },
+    {
+      "file": "part-r-00008",
+      "records": 454435,
+      "bytes": 19733890,
+      "sha256": "7083cbde6936f2f853af16645a0c62644116c6b854fc3e29b1ed8cac4a23daeb"
+    },
+    {
+      "file": "part-r-00009",
+      "records": 399106,
+      "bytes": 17913418,
+      "sha256": "2c8e896eaebb7a23a69cf945e459bb61e59dfbb03682fc5e20ff371f1fc93706"
+    },
+    {
+      "file": "part-r-00010",
+      "records": 482168,
+      "bytes": 20157919,
+      "sha256": "5e34635a390008eb9b8fd20196debafe9904cc727a0c494ae743c80267f77f89"
+    },
+    {
+      "file": "part-r-00011",
+      "records": 517194,
+      "bytes": 22258291,
+      "sha256": "dd2260f7a9e4400141ee4317cad6eb736f0f39794bc7714a5ff2c7f1c55a0833"
+    },
+    {
+      "file": "part-r-00012",
+      "records": 398179,
+      "bytes": 18033494,
+      "sha256": "ed14394ee5da4f7a1f126456d049f90a554864e81974fd2514238c87cdfc7b38"
+    },
+    {
+      "file": "part-r-00013",
+      "records": 450632,
+      "bytes": 19738815,
+      "sha256": "16dedb5f444541d76a6b999da610f8f20c1a8236f1fdc3b3d5d25ac8826b019d"
+    },
+    {
+      "file": "part-r-00014",
+      "records": 502591,
+      "bytes": 21869374,
+      "sha256": "48d5dff50598d6c945d4ac362f86c856f6556168f28a256eb28dfaa0e7510862"
+    },
+    {
+      "file": "part-r-00015",
+      "records": 564375,
+      "bytes": 24006960,
+      "sha256": "f813c841089944c191488f3cf8f2deaade5d9b757dfa6ed063065d5ec3139719"
+    }
+  ],
+  "largest_part_fraction": 0.08348453616457593,
+  "final_output_source": "Full-corpus probabilities, sorted locally with 16 reducers; no probability recalculation",
+  "local_step4_counters": "output/local-validation/step4-COUNTERS.tsv",
+  "historical_cloud_counters": "output/counters/",
+  "stripes_step3": "Map-only implementation; each mapper loads the aggregate r table as documented in README"
+}

@@ -197,7 +197,15 @@ only after its MapReduce job succeeds.
 `w1 w2 w3<TAB>P`. Read the part files in name order to get the global order. `output/final/_N_TOTAL` holds N
 and `output/counters/` the Hadoop counters of the four steps (`_COUNTERS.tsv`).
 
-The same output is in S3 (it is deleted if the Learner Lab is reset, and the bucket is private to our AWS account):
+In the stripes cloud run, Step 4 put 95.5% of the records into one part file; the pairs run was balanced (see
+"Step 4 sort balance" in [reports/run-results.md](reports/run-results.md)). The attached part files were therefore re-sorted locally on
+14 Dec 2026 with the corrected Step 4 sampler (16 reducers): same 7,534,030 lines, the concatenated bytes are
+identical to the cloud output, and the largest part now holds 8.35% of the records.
+`python3 scripts/verify-output.py` checks the attached output (record count, `N`, order, no duplicates, hashes from
+`reports/final-output-validation.json`); `python3 scripts/test-sort.py` runs the sort regression tests (ties, empty
+input, unequal input shards, compressed input) against an independent Python sort.
+
+The same output, with the original (unbalanced) part boundaries, is in S3 (it is deleted if the Learner Lab is reset, and the bucket is private to our AWS account):
 
 ```
 s3://word-prediction-gefen-20261207/output/stripes/90dae07f-8d7f-42c3-a575-ab88aef7d355/final/
