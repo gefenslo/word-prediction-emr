@@ -31,6 +31,15 @@ P_del = (T01_r + T10_r) / (N * (N0_r + N1_r))
 
 N = total trigram instances after stop-word filtering, over both parts (Hadoop counter `N_TOTAL` in step 1).
 
+For Step 3, the selected frequency is `r = r0 + r1`. This follows the decision
+previously recorded from Meni's 2 Dec clarification: N is over both parts and
+undefined 0/0 cases are omitted. A missing r-table row, or `N0_r + N1_r = 0`,
+increments `SKIPPED_ZERO_DENOMINATOR`. A defined row with a zero numerator
+produces P=0 and is retained. We do not renormalize the remaining estimates;
+record their sum and the skipped count in the report. P is an estimate for the
+whole trigram, not a conditional probability normalized separately for a prefix.
+
+
 **Stop words:** a trigram is dropped if any of its words is in `resources/eng-stopwords.txt` (compared in
 lower case) **or** is a token without a single letter or digit (`.`, `;`, `(`, `"`, `--`, `—`, ...). The assignment
 allows a better list than the given one. Punctuation tokens carry no meaning (see
@@ -44,7 +53,9 @@ Step 2 and Step 3 (shared formula code: `dsp/common/DeletedEstimation.java`):
 - **Step 2**, both styles, one row per `r` from Step 1's `(r0, r1)`: key `r0` gets `N0 += 1, T01 += r1`;
   key `r1` gets `N1 += 1, T10 += r0`. Pairs: one small record per contribution. Stripes: the mapper
   aggregates in memory (flushed at 100,000 rows) and emits one `{N0, T01, N1, T10}` stripe per `r`.
-  Both have a combiner (`-Duse.combiner=false` turns it off).
+  Both have a Hadoop combiner (`-Duse.combiner=false` turns it off). Stripes additionally
+  supports `-Duse.inmapper.combining=false`: it then emits two singleton stripes per
+  input trigram, without accumulating different records. Defaults retain the historical behavior.
 - **Step 3 pairs**: reduce-side join on `r`. The key is `(r, tag)`, sorted so the Step 2 row of an `r`
   arrives first and the trigrams then stream past it; no group is held in memory.
 - **Step 3 stripes**: map-only. Every mapper loads the whole Step 2 table (4 numbers per *distinct*
@@ -131,6 +142,8 @@ scripts/run-local.sh chain     # Steps 1-4 on sample/sample-3gram.txt, both styl
   and `sample/example-expected-step3.tsv` (three trigrams with `P = 1/12`; three skipped because their
   `r = 3` has no table row).
 - `chain` fails unless the final sorted output is identical for pairs/stripes, with and without combiner.
+  The off variant disables both the Hadoop combiner and Stripes Step 2's in-mapper
+  aggregation; the example also checks that six inputs emit all 12 contributions.
   On this tiny sample every `P` is `0.0`: the trigrams' totals only appear in one part, so the `T`
   values are 0. That is expected here, not a bug.
 
@@ -147,7 +160,11 @@ scripts/run-local.sh chain     # Steps 1-4 on sample/sample-3gram.txt, both styl
    `--input <path>` replaces the full corpus with a small test input.
    `--instance-count <n>` sets the cluster size (default 2 = 1 master + 1 core node; n counts the master) and
    `--reducers <n>` sets the reducer count of Steps 1-4 (default: each step's own; Step 3 stripes is map-only
-   and ignores it). `--no-combiner` turns the combiners of Steps 1 and 2 off (for the with/without statistics).
+   and ignores it). `--no-combiner` turns only the Hadoop combiners of Steps 1 and 2 off,
+   preserving the semantics of the 13 Dec comparisons. `--no-local-aggregation` also
+   turns off Stripes Step 2's in-mapper aggregation. Use the latter for a comparison
+   with all cross-record local aggregation disabled. Historical no-combiner results
+   are not measurements of this new mode.
    Example for a bigger run:
    `dsp.Launcher pairs s3://<bucket> --submit --instance-count 9 --reducers 16`.
 6. **Test on a small input first. Terminate the cluster and clean up S3 when done.**
@@ -166,8 +183,10 @@ only after its MapReduce job succeeds.
   because its size is bounded by the number of different third words of one prefix, not by the corpus. Measured
   on the full corpus: 2.7 million prefixes with 7.5 million trigrams in total, so 2.75 third words on average, and
   at most 9,684 for the largest (`New York`). One such stripe is a few hundred KB at most.
-- Stripes, Step 2: each mapper holds at most 100,000 rows of 4 numbers (one per distinct `r` it has
-  seen) before flushing, so its memory is bounded regardless of input size.
+- Stripes, Step 2: each mapper holds at most 100,001 rows of 4 numbers (one per distinct `r` it has
+  seen) before flushing at the 100,000-row threshold (one input can introduce two
+  new keys), so its memory is bounded regardless of input size. With in-mapper
+  aggregation disabled it keeps no cross-record table entries.
 - Stripes, Step 3: each mapper holds the full Step 2 table: 4 numbers per *distinct* `r`. That is the number
   of different count values, not the number of n-grams (12,722 rows on the full corpus, see
   [reports/run-results.md](reports/run-results.md)). Reason for doing this: it makes the job map-only, with no
@@ -202,3 +221,43 @@ account and is deleted when the Learner Lab is reset.
 
 - `main` should always compile. Work on a branch (`step1-count`, `step2-rtable`, …) and open a pull request.
 - The other partner reviews each PR — you'll each be asked about the parts you didn't write.
+
+## Verify and package the final submission
+
+The source includes read-only evidence collection and independent validation tools.
+Run the collector with an AWS profile that can read Gefen's bucket; keep credentials
+in the existing local AWS profile, never in the project or an attachment.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/collect-evidence.ps1
+```
+
+This downloads run metadata, finds completed pairs/stripes runs matching the final
+reported N and output size, and backs up their final part files (roughly 600 MB
+combined, not intermediate corpus data). Add `-MetadataOnly` for the small
+counter attachment first; that is not a backup of the final output. It also records
+cluster state without creating or terminating any resources.
+
+Then, using Python 3.9+ (on Windows or inside WSL from this project directory):
+
+```bash
+python3 scripts/verify-results.py --evidence out/submission-evidence --expected-n 1429247979 --expected-records 7534030
+```
+
+The checker compares counter hand-offs, N, filtering, sorted final contents and
+SHA-256, and writes complete statistics, exact top-five lists and validation JSON
+under `out/submission-evidence/verification/`. Full corpus figures in the narrative
+reports remain reported figures until these original files have been verified.
+
+After committing the final sources and running the local tests, create the archive:
+
+```bash
+python3 scripts/package-submission.py --evidence out/submission-evidence
+```
+
+This packages a clean Git snapshot, reports, original counters and verified final
+output. It embeds the source commit and per-file hashes and excludes credentials,
+Git metadata and build caches. No JAR is required by the assignment.
+`--source-only` creates a code snapshot explicitly labeled as incomplete output
+evidence. See [submission-readiness.md](reports/submission-readiness.md) and
+[oral-defense.md](reports/oral-defense.md) for handoff and review notes.

@@ -1,0 +1,79 @@
+{
+  "date": "2026-12-14",
+  "base_commit": "66bd6592d43e9efa3ea51a007c4e3bab542f2879",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "Java compilation",
+      "result": "passed",
+      "runtime": "Java 21, source/target 8; --release unavailable in the stripped runtime"
+    },
+    {
+      "name": "Hand-checked assignment example",
+      "result": "passed in both styles with local aggregation on/off; 12 mapper contributions when off"
+    },
+    {
+      "name": "Four complete local pipelines",
+      "result": "passed; identical sorted final outputs"
+    },
+    {
+      "name": "Independent 300-trigram reference, three reducers",
+      "result": "passed; N/T, 168 defined probabilities and global order match; both styles emit 600 records with local aggregation off"
+    },
+    {
+      "name": "Launcher option matrix",
+      "result": "passed for both styles, default/no-combiner/no-local-aggregation and conflicting benchmark overrides"
+    },
+    {
+      "name": "ProbabilityStep generic options",
+      "result": "passed for joined -Dname=value and separate -D name=value forms"
+    },
+    {
+      "name": "Final-output evidence verifier",
+      "result": "accepts a real local pipeline fixture; rejects broken order, invalid probability, duplicate trigram and mismatched N; metadata-only receipt is distinct"
+    },
+    {
+      "name": "PowerShell collector syntax and simulated execution",
+      "result": "passed under official PowerShell 7.7.1 on Linux, with a mocked AWS CLI; metadata-only/full-copy paths feed the Python verifier; failed access stops collection"
+    },
+    {
+      "name": "Repository document links",
+      "result": "passed"
+    },
+    {
+      "name": "Packaging refuses dirty sources",
+      "result": "passed"
+    }
+  ],
+  "not_claimed": [
+    "No authenticated AWS session was available; private final cloud files were not downloaded or verified.",
+    "No new EMR cluster or cloud aggregation measurement was created.",
+    "Windows PowerShell 5.1 was not installed in this workspace; the collector uses its supported command/language subset."
+  ],
+  "source_sha256": {
+    "pom.xml": "8a11750766eba8d614f9c8d2ec0f68a7c58fb8305a66aed217d2d42df3f35e90",
+    "resources/eng-stopwords.txt": "38302188371631aaa3ec292f444671e6360463b2b8addf43b71cddf978259ab2",
+    "scripts/collect-evidence.ps1": "3b1a8bc0ff11a4f99d0b6855ca44c4edde70a13401196e30d92048b1077a2cec",
+    "scripts/package-submission.py": "8f4d5979a7d98bfb00967140a022197030a17bf3b5388e8b3b0b6393fafef1d2",
+    "scripts/run-local.sh": "77ce568e0c3c877ecc00c4f8e25dee93159a683cfad557daca1d5498f74be5d6",
+    "scripts/verify-results.py": "c2ead75fdc3e8394d4f11334bb3b520ac9815587c3f6dadc87663ac1ba3c077a",
+    "src/main/java/dsp/Launcher.java": "976aa7db90194a7685c3b58ac0d072fca415d2457113a716efecaddae4b90e45",
+    "src/main/java/dsp/ProbabilityStep.java": "c3eeb6a742b82ab4d52775a337eb2ac83aaeae93e4b7c137635426723f27b449",
+    "src/main/java/dsp/common/BoundedCorpusInputFormat.java": "7c856bf635607fdd5608d071c629214bc3745cac78d784bc44e030b0f08fd8ce",
+    "src/main/java/dsp/common/CountMetadata.java": "03203564342981b458615f2bbe2f96795598c973bca6e5b56b0005f73010d33f",
+    "src/main/java/dsp/common/Counters.java": "c2c0bc07e2f915a967eddbaec0545f4aea11c623f0f8cab2db903c642c857cab",
+    "src/main/java/dsp/common/DeletedEstimation.java": "3dd7ae2fd5b7d3f5cbed4690d47ec65cb01513ac7537bb77caea2dfc6cbd8d43",
+    "src/main/java/dsp/common/Jobs.java": "badbd849acdaf6488539c0f4e3355228c3346f9fc3393acb8df8ec1b43c14c29",
+    "src/main/java/dsp/common/MalformedLines.java": "72d197f48343f56ab14b345dc6e17c973b3f3d0034cdef8310537a3d87a63ac5",
+    "src/main/java/dsp/common/NgramLine.java": "af897694ce5b8a2966a2d7c814c30022872d3eb64ac54db433f32780636bb097",
+    "src/main/java/dsp/common/StopWords.java": "0d0f26a570e52203d0df1e225ed2846aba04b896c3ccaf234c87a220d3926004",
+    "src/main/java/dsp/pairs/Step1Count.java": "a16475b324f0052e44f3ec72daeb12bae8e4d76e237fa4694bd588ba945df07d",
+    "src/main/java/dsp/pairs/Step2RTable.java": "4eb6bdb8a79763101a5c1502037c99ab59c3dba9a341d558578b83c2fe1210d8",
+    "src/main/java/dsp/pairs/Step3Probability.java": "4f461c6eff8c52b4ec3fd873dd0d2429abd2f59cf2ede7144d2dc7fde7bc0157",
+    "src/main/java/dsp/sort/Step4Sort.java": "3e1a186345f084757d5639193f62b892302120322b3373713a6097c49c71e2aa",
+    "src/main/java/dsp/stripes/Step1Count.java": "4b6c1673956da5f900bb42a062eeda101638d7d030d4be28387a7847c4332c91",
+    "src/main/java/dsp/stripes/Step2RTable.java": "ff9bad752e06771fba79392e6cd42c43260fdd365fe5014dfd8376cb93e7eeda",
+    "src/main/java/dsp/stripes/Step3Probability.java": "c4d6d54d5c946cd17a0b79e63be72998bdce4179440b489decfd2c7dde296247",
+    "src/main/java/dsp/tools/MalformedSampler.java": "2d21986fba36acc94f66ffcc015eae06aeda3cb9e4528dbb0978d46082dfd9b7"
+  }
+}

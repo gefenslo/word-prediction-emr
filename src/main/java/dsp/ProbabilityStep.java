@@ -23,8 +23,13 @@ public class ProbabilityStep {
         String mainClass = "dsp." + paths[0] + ".Step3Probability";
         // Step 3 builds its own Configuration, so hand it the -Dname=value options we received.
         java.util.List<String> forwarded = new java.util.ArrayList<>();
-        for (String arg : args) {
-            if (arg.startsWith("-D")) forwarded.add(arg);
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if ("-D".equals(arg) && i + 1 < args.length) {
+                forwarded.add("-D" + args[++i]);
+            } else if (arg.startsWith("-D")) {
+                forwarded.add(arg);
+            }
         }
         forwarded.addAll(Arrays.asList(paths[1], paths[2], paths[3], Long.toString(total)));
         String[] stepArgs = forwarded.toArray(new String[0]);

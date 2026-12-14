@@ -43,15 +43,20 @@ of distinct keys the reducers receive (`reduce input groups`).
   trigrams with the table.
 - **Step 4** is the same job in both styles, with the same records and map output bytes. The shuffle bytes differ
   (compressed size), probably because the input is split into files differently; it says nothing about pairs vs stripes.
-- **Without local aggregation.** The full-corpus runs used the combiner (a full run without it would cost about two
+- **Without the Hadoop combiner.** The full-corpus runs used the combiner (a full run without it would cost about two
   more hours of a 9-instance cluster each). The comparison with and without the combiner is therefore measured on
   a sample, in Part 1b.
 
-## Part 1b: with and without local aggregation (20-split sample)
+## Part 1b: with and without the Hadoop combiner (20-split sample)
 
 Four EMR runs on the same input: 20 evenly spaced splits of the corpus (about 1.1%), 1 master + 4 core nodes,
-8 reducers, final stop-word rule, 13 Dec 2026. "Local aggregation" means the combiner of Steps 1 and 2
-(`-Duse.combiner=false` turns it off; stripes Step 2 additionally aggregates inside the mapper). All four runs
+8 reducers, final stop-word rule, 13 Dec 2026. This comparison switches the Hadoop
+combiners of Steps 1 and 2 on/off. Stripes Step 2's in-mapper aggregation stays ON
+in every historical run. Thus "no combiner" does not mean "no local aggregation".
+The new `--no-local-aggregation` option disables both mechanisms; no EMR
+measurement of that new mode is claimed here. If comparing all forms of local
+aggregation is required, collect its counters separately on the same input.
+ All four runs
 wrote byte-identical final output (86,833 probabilities, `N_TOTAL = 16,765,010`), so aggregation changes the cost, not
 the result. Steps 3 and 4 have no combiner, so their counters are the same with and without it.
 
@@ -114,9 +119,9 @@ with/without-combiner comparison of Step 1 on other sample inputs by Shilat is i
 
 Source: final output of the full-corpus pairs run with the punctuation stop-word rule (7,534,030 trigrams, sorted by `w1 w2` ascending, then probability descending).
 The stripes run on the same input gives byte-identical output, so the lists are the same for both styles.
-Each list is the first five lines for the prefix. Words are case-sensitive. Tokens without a letter or digit (`.`, `;`, `(`, ...) are stop words, so no trigram contains punctuation.
+Each list is the first five lines for the prefix. Words are case-sensitive. Tokens without a letter or digit (`.`, `;`, `(`, ...) are stop words, so no trigram contains a punctuation-only token. Words containing letters and punctuation, such as possessives, are still permitted.
 
-| Word pair | Continuations in the output | Top 5 next words (probability) | Does it make sense? (draft) |
+| Word pair | Continuations in the output | Top 5 next words (probability) | Does it make sense? |
 |---|---|---|---|
 | public health | 652 | `programs` (8.87e-06), `officials` (8.83e-06), `program` (5.69e-06), `education` (5.43e-06), `service` (5.27e-06) | Sensible: public health programs / officials / education / service. |
 | stock market | 346 | `prices` (3.85e-06), `crashed` (2.07e-06), `boom` (1.89e-06), `collapse` (1.41e-06), `speculation` (1.24e-06) | Sensible; crashed / boom / collapse / speculation fit the history of the stock market (see the Ngram Viewer check below). |
@@ -166,3 +171,19 @@ The same check for the top continuation of `world war`, which is `II` in our out
 written about it in the following years, so `II` as the most likely word after `world war` is plausible.
 
 Probabilities are small (around 1e-6) because each is the probability of the whole trigram in the corpus, not of the third word given the pair; only the order within a prefix matters here.
+
+## Original evidence and complete metric export
+
+The tables above are the previously reported run figures; the source counter
+files and full-output hashes are not reproduced as independently verified facts
+in this repository. Do not infer missing metrics from other counters. In
+particular, `COMBINE_OUTPUT_RECORDS` is not a universal replacement for
+`REDUCE_INPUT_RECORDS` across multi-map spills and merges.
+
+Run `scripts/collect-evidence.ps1` and `scripts/verify-results.py` as documented
+in the README. The generated `verified-statistics.md` includes MAP_OUTPUT_RECORDS,
+MAP_OUTPUT_BYTES, REDUCE_INPUT_RECORDS, REDUCE_SHUFFLE_BYTES and
+REDUCE_INPUT_GROUPS for every applicable stage. Step 3 stripes is map-only;
+its reducer metrics are N/A. Preserve that export, the counter files and the
+validation JSON with the final submission. The verifier also exports the actual
+top-five probabilities at full precision for comparison with the rounded table.
