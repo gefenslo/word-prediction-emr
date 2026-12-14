@@ -141,6 +141,25 @@ Step 2. At this size the job is dominated by start-up, and the saving in shuffle
 to show in the time. The with/without-combiner comparison of Step 1 on other sample inputs by Shilat is in
 [step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
 
+### Bottom line of the statistics
+
+1. **The result never depends on the style or on local aggregation.** Pairs and stripes wrote byte-identical final output
+   on the full corpus, and all five sample runs (combiner on, combiner off, all local aggregation off) did too.
+   Everything below is about cost, not about correctness.
+2. **Local aggregation is what saves network traffic.** In Step 1 the combiner reduces the records that reach the
+   reducers by 39 times, on the sample and on the full corpus alike, and the shuffle by about 7 times on the sample
+   (15.0 MB to 2.1 MB in pairs). In stripes Step 2 the in-mapper aggregation plays the same role: without it the mappers
+   emit 175,872 records instead of 6,829 and the shuffle grows 8.6 times.
+3. **Stripes does not win in Step 1 here.** It has far fewer keys (2.7 million instead of 7.5 million on the full corpus)
+   but a 28% larger map output and a 9% larger shuffle, and its Step 1 took about 10 minutes longer. The reason is
+   that a `w1 w2` prefix has only 2.75 distinct third words on average, so a stripe groups very little.
+4. **Stripes wins in Step 3.** The map-only job with the r table in memory has no shuffle at all (pairs shuffles
+   142 MB on the full corpus) and ran faster (1:08 against 1:50). The price is the assumption that the table, 12,722
+   rows, fits in every mapper's memory; Meni has not yet confirmed that this is allowed.
+5. **Step 1 dominates the time.** It took 1 h 47 min (pairs) and 1 h 58 min (stripes) of about 2 hours in total;
+   Steps 2 to 4 take a few minutes each. On the small samples local aggregation saved bytes but no time, because job
+   start-up dominates there.
+
 ## Part 2: analysis (next-word predictions for 10 word pairs)
 
 Source: final output of the full-corpus pairs run with the punctuation stop-word rule (7,534,030 trigrams, sorted by `w1 w2` ascending, then probability descending).
