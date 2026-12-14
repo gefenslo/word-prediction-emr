@@ -213,8 +213,6 @@ under the same run ID in the bucket (`output/stripes/<run-id>/step1`, `step2`, `
   (map-to-reduce records, bytes and keys, pairs vs stripes) and the analysis of 10 word pairs.
 - [reports/run-results.md](reports/run-results.md): results of every EMR run (full corpus, 20 splits, tiny test), step
   times, filtering counters, malformed lines and the effect of the punctuation stop-word rule.
-- `reports/step1-*.md` and `reports/step1-*.json`: Step 1 sample statistics (local and EMR), with and without the
-  combiner.
 
 ## Working together
 

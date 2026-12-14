@@ -171,8 +171,7 @@ records, bytes or keys.)
 
 Local aggregation does not make these small runs faster: Step 1 took about the same with and without it, and so did
 Step 2. At this size the job is dominated by start-up, and the saving in shuffle bytes (13 MB in Step 1) is too small
-to show in the time. The with/without-combiner comparison of Step 1 on other sample inputs by Shilat is in
-[step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
+to show in the time.
 
 ## Part 2: analysis (next-word predictions for 10 word pairs)
 

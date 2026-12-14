@@ -2,8 +2,7 @@
 
 What each EMR run produced and how long it took. The counter comparison of pairs and stripes (the statistics
 asked for by the assignment) and the word-pair analysis are in
-[statistics-and-analysis.md](statistics-and-analysis.md). Step 1 sample statistics by Shilat are in
-[step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
+[statistics-and-analysis.md](statistics-and-analysis.md).
 
 Runs, newest first:
 
