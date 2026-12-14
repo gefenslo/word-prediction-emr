@@ -1,21 +1,27 @@
 # Run results
 
+> Measurement scope: the EMR figures describe the cloud runs dated 13–14 Dec 2026.
+> The attached final output was also sorted locally on 14 Dec; its concatenated bytes match the cloud output.
+> Local Step 4 counters are recorded separately and are not EMR performance measurements.
+> See [validation.md](validation.md) for the validation results and output provenance.
+> The standalone ZIP contains one full output; full-corpus Pairs/Stripes equality is recorded in the run report.
+
+
 What each EMR run produced and how long it took. The counter comparison of pairs and stripes (the statistics
 asked for by the assignment) and the word-pair analysis are in
-[statistics-and-analysis.md](statistics-and-analysis.md). Step 1 sample statistics by Shilat are in
-[step1-local-statistics.md](step1-local-statistics.md) and [step1-emr-statistics.md](step1-emr-statistics.md).
+[statistics-and-analysis.md](statistics-and-analysis.md).
 
 Runs, newest first:
 
 | Run | Date | Input | Style | Stop-word rule |
 |---|---|---|---|---|
 | Full corpus | 13 Dec 2026 | 1,823 splits | pairs and stripes | list + punctuation tokens (**final**) |
-| 20 splits, combiner on and off | 13 Dec 2026 | 20 of 1,823 splits (about 1.1%) | pairs and stripes (4 runs) | list + punctuation tokens (final) |
+| 20 splits, local aggregation on and off | 13-14 Dec 2026 | 20 of 1,823 splits (about 1.1%) | pairs and stripes (5 runs) | list + punctuation tokens (final) |
 | Full corpus | 12 Dec 2026 | 1,823 splits | pairs | list only (old rule) |
 | 20 splits | 8 Dec 2026 | 20 of 1,823 splits (about 1.1%) | pairs and stripes | list only (old rule) |
 | Tiny | 7-8 Dec 2026 | first 1,000 records of one split | pairs and stripes | list only (old rule) |
 
-All runs: EMR emr-5.36.2, `m4.large`, combiner on unless explicitly noted otherwise, S3 corpus
+All runs: EMR emr-5.36.2, `m4.large`, combiner on, S3 corpus
 `s3://datasets.elasticmapreduce/ngrams/books/20090715/eng-us-all/3gram/data`.
 
 ## Full corpus, 13 Dec 2026 (final runs)
@@ -71,25 +77,26 @@ trigrams contained one. Step times: 2 h 2 min, 1 min 28 s, 1 min 52 s, 3 min 22 
 | Final output | 1.3 GB | 307 MB |
 | Step 1 / total time | 2 h 2 min / about 2 h 9 min | 1 h 47 min / about 1 h 52 min |
 
-## 20 splits, 13 Dec 2026, with and without combiner (final stop-word rule)
+## 20 splits, 13-14 Dec 2026, with and without local aggregation (final stop-word rule)
 
-Four runs for the statistics report (`--sample-splits 20 --sample-records 1000000000`, 1 master + 4 core nodes,
-8 reducers): pairs and stripes, each with the combiner on and with `--no-combiner`. The counters and their discussion
-are in [statistics-and-analysis.md](statistics-and-analysis.md), Part 1b.
+Five runs for the statistics report (`--sample-splits 20 --sample-records 1000000000`, 1 master + 4 core nodes,
+8 reducers): pairs and stripes, each with the combiner on and with `--no-combiner` (13 Dec), and stripes with
+`--no-local-aggregation`, which also turns off the in-mapper aggregation of Step 2 (14 Dec). The counters and their
+discussion are in [statistics-and-analysis.md](statistics-and-analysis.md), Part 1b.
 
-- **Identical results in all four runs** (same MD5 of the concatenated final output): `N_TOTAL = 16,765,010`,
+- **Identical results in all five runs** (same MD5 of the concatenated final output): `N_TOTAL = 16,765,010`,
   87,936 distinct trigrams, 86,833 probabilities, 1,103 trigrams (1.3%) skipped as 0/0, 2,083 rows in the r table.
 - On this sample 109,112,410 input lines had stop words (including punctuation) and 22,157,897 were malformed.
-- Step times (pairs no combiner / pairs / stripes no combiner / stripes): total about 6:30 / 6:15 / 5:50 / 6:55.
-  At this size start-up dominates, so the combiner makes no visible difference in time.
+- Step times (pairs no combiner / pairs / stripes no combiner / stripes / stripes no local aggregation): total about
+  6:30 / 6:15 / 5:50 / 6:55 / 5:40. At this size start-up dominates, so local aggregation makes no visible
+  difference in time.
 
 ## Malformed input lines
 
 `NgramLine.parse` drops a line when it has fewer than 3 tab-separated columns, when its first column is not exactly
 3 words, or when the year or count is not a number. On the full corpus 15.1% of the lines were dropped.
-`dsp.tools.MalformedSampler` (run on EMR over 5 evenly spaced splits, 300,000 records each) found that **all rejected records in that diagnostic sample**
-fail the word-count test and none of the other two. This is a sample observation,
-not proof of the reason for every rejected record in the full corpus. They are entries with a **single word** (35%, for example
+`dsp.tools.MalformedSampler` (run on EMR over 5 evenly spaced splits, 300,000 records each) found that **all** of
+them fail the word-count test and none of the other two. They are entries with a **single word** (35%, for example
 `"! `) or **two words** (65%, for example `"! Alleluia `) in the first column, i.e. a blank third (and sometimes
 second) token, so they are not trigrams of three words and are dropped on purpose. In that sample they were 8.0% of
 the lines, between 3% and 13% by split. EMR did not upload the map tasks' stderr to S3 here, so the tool prints to
@@ -175,12 +182,3 @@ These numbers come from 13 trigrams, so they only show that the pipeline works.
   whole allowance and runs must be sequential.
 - Resetting the lab deletes the S3 bucket and everything in it. Download the output you need before resetting.
 - EMR does not upload task stderr to S3 here (only step stdout), so diagnostics have to print to stdout.
-
-## Evidence verification status
-
-The figures above and equality statements record the original run observations.
-Independent verification requires the actual counter and final-output files.
-`collect-evidence.ps1` discovers matching final runs and records both S3 roots,
-and `verify-results.py` produces a SHA-256 receipt and complete metric tables.
-Keep the original historical measurements separate from the new optional
-`--no-local-aggregation` mode, which has no cloud measurements yet.

@@ -5,6 +5,7 @@ import dsp.common.Jobs;
 import org.apache.hadoop.conf.Configurable;
 import org.apache.hadoop.conf.Configuration;
 import org.apache.hadoop.io.LongWritable;
+import org.apache.hadoop.io.compress.CompressionCodecFactory;
 import org.apache.hadoop.io.Text;
 import org.apache.hadoop.io.WritableComparable;
 import org.apache.hadoop.mapreduce.InputSplit;
@@ -17,6 +18,7 @@ import org.apache.hadoop.mapreduce.TaskAttemptContext;
 import org.apache.hadoop.mapreduce.TaskAttemptID;
 import org.apache.hadoop.mapreduce.TaskCounter;
 import org.apache.hadoop.mapreduce.lib.input.TextInputFormat;
+import org.apache.hadoop.mapreduce.lib.input.FileSplit;
 import org.apache.hadoop.mapreduce.task.TaskAttemptContextImpl;
 import org.apache.hadoop.util.GenericOptionsParser;
 
@@ -171,10 +173,12 @@ public class Step4Sort {
     }
 
     /**
-     * Reads at most sample.lines.per.split lines from each of sample.splits splits.
-     * A reservoir stores at most sample.size prefixes, including repetitions so
-     * quantiles approximate record volume. Defaults: 8 splits, 20,000 lines/split,
-     * and 10,000 stored prefixes. No table of all prefixes is built.
+     * Samples short windows spread over the input's BYTE volume. Giving every
+     * file/split the same sample budget badly overweights tiny part files.
+     * The default 64 windows read at most 512 records each; a reservoir retains
+     * at most 10,000 prefixes. This is a bounded sample, not a table of all keys.
+     * Byte spacing approximates record volume; boundaries affect load balance
+     * only, never global sorting correctness. Very small inputs are read once.
      */
     private static int configureRanges(Job job, int requestedReducers) throws Exception {
         Configuration conf = job.getConfiguration();
@@ -182,9 +186,9 @@ public class Step4Sort {
         if (requestedReducers == 1) return 1;
 
         int capacity = conf.getInt("sort.sample.size", 10000);
-        int maxSplits = conf.getInt("sort.sample.splits", 8);
-        int maxLines = conf.getInt("sort.sample.lines.per.split", 20000);
-        if (capacity <= 0 || maxSplits <= 0 || maxLines <= 0) {
+        int maxWindows = conf.getInt("sort.sample.splits", 64);
+        int maxLines = conf.getInt("sort.sample.lines.per.split", 512);
+        if (capacity <= 0 || maxWindows <= 0 || maxLines <= 0) {
             throw new IllegalArgumentException("Sort sampling limits must be positive");
         }
         List<Text> sample = new ArrayList<>();
@@ -192,16 +196,43 @@ public class Step4Sort {
         long seen = 0;
         TextInputFormat input = new TextInputFormat();
         List<InputSplit> splits = input.getSplits(job);
-        int selected = Math.min(maxSplits, splits.size());
-        for (int i = 0; i < selected; i++) {
-            int index = selected == 1 ? 0
-                    : (int) ((long) i * (splits.size() - 1) / (selected - 1));
-            InputSplit split = splits.get(index);
+        long totalBytes = 0;
+        for (InputSplit split : splits) {
+            if (!(split instanceof FileSplit)) throw new IOException("Expected text file splits");
+            totalBytes = Math.addExact(totalBytes, split.getLength());
+        }
+        if (totalBytes == 0) return 1;
+        boolean smallInput = totalBytes <= 65536;
+        int windows = smallInput ? splits.size() : maxWindows;
+        int splitIndex = 0;
+        long splitOffset = 0;
+        CompressionCodecFactory codecs = new CompressionCodecFactory(conf);
+        for (int i = 0; i < windows; i++) {
+            FileSplit window;
+            if (smallInput) {
+                window = (FileSplit) splits.get(i);
+            } else {
+                // One deterministic random byte position per equal-volume stratum.
+                long position = Math.min(totalBytes - 1,
+                        (long) ((i + random.nextDouble()) * ((double) totalBytes / windows)));
+                while (splitIndex < splits.size() - 1
+                        && position >= splitOffset + splits.get(splitIndex).getLength()) {
+                    splitOffset += splits.get(splitIndex++).getLength();
+                }
+                FileSplit source = (FileSplit) splits.get(splitIndex);
+                long within = position - splitOffset;
+                // Arbitrary compressed byte offsets are not necessarily record boundaries.
+                // For compressed files use the valid split selected by TextInputFormat.
+                window = codecs.getCodec(source.getPath()) == null
+                        ? new FileSplit(source.getPath(), source.getStart() + within,
+                                source.getLength() - within, new String[0])
+                        : source;
+            }
             TaskAttemptContext context = new TaskAttemptContextImpl(conf, new TaskAttemptID());
-            try (RecordReader<LongWritable, Text> reader = input.createRecordReader(split, context)) {
-                reader.initialize(split, context);
+            try (RecordReader<LongWritable, Text> reader = input.createRecordReader(window, context)) {
+                reader.initialize(window, context);
                 int lines = 0;
-                while (lines < maxLines && reader.nextKeyValue()) {
+                while ((smallInput || lines < maxLines) && reader.nextKeyValue()) {
                     lines++;
                     Text prefix = parse(reader.getCurrentValue().toString()).key.prefix;
                     seen++;
