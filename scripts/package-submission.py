@@ -10,7 +10,7 @@ from pathlib import Path
 
 ROOTS = {'src', 'resources', 'sample', 'scripts', 'reports', 'docs'}
 SUFFIXES = {'.java', '.txt', '.tsv', '.md', '.json', '.png', '.sh', '.py', '.ps1', '.xml'}
-FILES = {'pom.xml', 'README.md', '.gitignore'}
+FILES = {'pom.xml', 'README.md', '.gitignore', '.gitattributes'}
 
 
 def require(value, text):
