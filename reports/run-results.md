@@ -15,7 +15,7 @@ Runs, newest first:
 | 20 splits | 8 Dec 2026 | 20 of 1,823 splits (about 1.1%) | pairs and stripes | list only (old rule) |
 | Tiny | 7-8 Dec 2026 | first 1,000 records of one split | pairs and stripes | list only (old rule) |
 
-All runs: EMR emr-5.36.2, `m4.large`, combiner on, S3 corpus
+All runs: EMR emr-5.36.2, `m4.large`, combiner on unless explicitly noted otherwise, S3 corpus
 `s3://datasets.elasticmapreduce/ngrams/books/20090715/eng-us-all/3gram/data`.
 
 ## Full corpus, 13 Dec 2026 (final runs)
@@ -87,8 +87,9 @@ are in [statistics-and-analysis.md](statistics-and-analysis.md), Part 1b.
 
 `NgramLine.parse` drops a line when it has fewer than 3 tab-separated columns, when its first column is not exactly
 3 words, or when the year or count is not a number. On the full corpus 15.1% of the lines were dropped.
-`dsp.tools.MalformedSampler` (run on EMR over 5 evenly spaced splits, 300,000 records each) found that **all** of
-them fail the word-count test and none of the other two. They are entries with a **single word** (35%, for example
+`dsp.tools.MalformedSampler` (run on EMR over 5 evenly spaced splits, 300,000 records each) found that **all rejected records in that diagnostic sample**
+fail the word-count test and none of the other two. This is a sample observation,
+not proof of the reason for every rejected record in the full corpus. They are entries with a **single word** (35%, for example
 `"! `) or **two words** (65%, for example `"! Alleluia `) in the first column, i.e. a blank third (and sometimes
 second) token, so they are not trigrams of three words and are dropped on purpose. In that sample they were 8.0% of
 the lines, between 3% and 13% by split. EMR did not upload the map tasks' stderr to S3 here, so the tool prints to
@@ -174,3 +175,12 @@ These numbers come from 13 trigrams, so they only show that the pipeline works.
   whole allowance and runs must be sequential.
 - Resetting the lab deletes the S3 bucket and everything in it. Download the output you need before resetting.
 - EMR does not upload task stderr to S3 here (only step stdout), so diagnostics have to print to stdout.
+
+## Evidence verification status
+
+The figures above and equality statements record the original run observations.
+Independent verification requires the actual counter and final-output files.
+`collect-evidence.ps1` discovers matching final runs and records both S3 roots,
+and `verify-results.py` produces a SHA-256 receipt and complete metric tables.
+Keep the original historical measurements separate from the new optional
+`--no-local-aggregation` mode, which has no cloud measurements yet.

@@ -23,3 +23,7 @@ credentials
 
 # Local documents and summaries (not committed)
 docs/
+
+# Python helper caches
+__pycache__/
+*.pyc

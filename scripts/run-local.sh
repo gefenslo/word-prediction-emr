@@ -53,8 +53,17 @@ if [[ "$mode" == "example" ]]; then
       dir="$work/$style-combiner-$combiner"
       mkdir -p "$dir"
       run "$style-$combiner-step2" "dsp.$style.Step2RTable" "-Duse.combiner=$combiner" \
+        "-Duse.inmapper.combining=$combiner" \
         sample/example-step1 "$dir/step2"
       check_same "$style step2 (combiner=$combiner)" sample/example-expected-step2.tsv "$dir"/step2/part-*
+      if [[ "$combiner" == "false" ]]; then
+        emitted=$(awk -F '\t' '$2 == "MAP_OUTPUT_RECORDS" {print $3}' "$dir/step2/_COUNTERS.tsv")
+        if [[ "$emitted" != "12" ]]; then
+          echo "FAIL: without local aggregation, six input trigrams must emit 12 contributions (got $emitted)" >&2
+          exit 1
+        fi
+        echo "  OK   $style emits all 12 contributions with local aggregation disabled"
+      fi
       # Through ProbabilityStep, so the _N_TOTAL hand-off is tested too.
       run "$style-$combiner-step3" dsp.ProbabilityStep "$style" \
         sample/example-step1 "$dir/step2" "$dir/step3"
@@ -71,6 +80,7 @@ else
       run "$style-$combiner-step1" "dsp.$style.Step1Count" -Dinput.format=text "-Duse.combiner=$combiner" \
         sample/sample-3gram.txt "$dir/step1"
       run "$style-$combiner-step2" "dsp.$style.Step2RTable" "-Duse.combiner=$combiner" \
+        "-Duse.inmapper.combining=$combiner" \
         "$dir/step1" "$dir/step2"
       run "$style-$combiner-step3" dsp.ProbabilityStep "$style" "$dir/step1" "$dir/step2" "$dir/step3"
       run "$style-$combiner-step4" dsp.sort.Step4Sort -Dsort.reducers=1 "$dir/step3" "$dir/final"

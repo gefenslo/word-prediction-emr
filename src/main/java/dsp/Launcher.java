@@ -31,7 +31,8 @@ public class Launcher {
             throw new IllegalArgumentException("Usage: Launcher <pairs|stripes|count-benchmark> "
                     + "<s3://bucket> [--dry-run|--submit] [--input <path>] "
                     + "[--input-format text|sequence] [--subnet-id <id>] [--instance-type <type>] "
-                    + "[--instance-count <n>=2, including the master] [--reducers <n>] [--no-combiner] "
+                    + "[--instance-count <n>=2, including the master] [--reducers <n>] "
+                    + "[--no-combiner|--no-local-aggregation] "
                     + "[--sample-records <positive-long> --sample-splits <positive-int>]");
         }
         String style = args[0];
@@ -51,6 +52,7 @@ public class Launcher {
         Long sampleRecords = null;
         Integer sampleSplits = null;
         boolean combiner = true;        // --no-combiner switches the combiners of Steps 1-2 off
+        boolean inMapperCombining = true;
         for (int i = 2; i < args.length; i++) {
             if ("--submit".equals(args[i]) || "--dry-run".equals(args[i])) {
                 if (action != null && !action.equals(args[i])) {
@@ -64,6 +66,10 @@ public class Launcher {
                 inputSpecified = true;
             }
             else if ("--no-combiner".equals(args[i])) combiner = false;
+            else if ("--no-local-aggregation".equals(args[i])) {
+                combiner = false;
+                inMapperCombining = false;
+            }
             else if ("--input-format".equals(args[i]) && i + 1 < args.length) inputFormat = args[++i];
             else if ("--subnet-id".equals(args[i]) && i + 1 < args.length) subnet = args[++i];
             else if ("--instance-type".equals(args[i]) && i + 1 < args.length) instanceType = args[++i];
@@ -145,7 +151,8 @@ public class Launcher {
 
         if (!combiner) {
             if (benchmark) {
-                throw new IllegalArgumentException("count-benchmark already runs with and without combiner; omit --no-combiner");
+                throw new IllegalArgumentException("count-benchmark already runs Step 1 with and without combiner; "
+                        + "omit --no-combiner and --no-local-aggregation");
             }
             for (StepConfig config : steps) {
                 HadoopJarStepConfig command = config.getHadoopJarStep();
@@ -156,6 +163,18 @@ public class Launcher {
                     withoutCombiner.add("-Duse.combiner=false");
                     withoutCombiner.addAll(command.getArgs());
                     command.setArgs(withoutCombiner);
+                }
+            }
+        }
+
+        if (!inMapperCombining) {
+            for (StepConfig config : steps) {
+                HadoopJarStepConfig command = config.getHadoopJarStep();
+                if (command.getMainClass().equals("dsp.stripes.Step2RTable")) {
+                    List<String> arguments = new ArrayList<>();
+                    arguments.add("-Duse.inmapper.combining=false");
+                    arguments.addAll(command.getArgs());
+                    command.setArgs(arguments);
                 }
             }
         }
@@ -204,6 +223,7 @@ public class Launcher {
             System.out.println("INSTANCE_TYPE=" + request.getInstances().getMasterInstanceType());
             System.out.println("REDUCERS=" + (reducers == null ? "step defaults" : reducers));
             System.out.println("COMBINER=" + (combiner ? "on" : "off (Steps 1-2)"));
+            System.out.println("STRIPES_STEP2_IN_MAPPER_COMBINING=" + (inMapperCombining ? "on" : "off"));
             System.out.println("SUBNET=" + (subnet == null ? "default subnet in us-east-1a" : subnet));
             System.out.println("KEEP_ALIVE=" + request.getInstances().getKeepJobFlowAliveWhenNoSteps());
             System.out.println("TERMINATION_PROTECTED=" + request.getInstances().getTerminationProtected());
