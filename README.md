@@ -191,18 +191,21 @@ only after its MapReduce job succeeds.
 
 ## Output
 
-**Attached to the submission:** the folder `output/` of the zip holds the final output of the full-corpus run
-(stripes, 13 Dec 2026): 16 part files `output/final/part-r-00000` ... `part-r-00015`, 7,534,030 lines in total
+**Where the output is:** it is too large for the submission zip (71 MB compressed), so it is on Google Drive:
+<https://drive.google.com/drive/folders/1ZbEw_do3Vm3y_JDG621ZxujUEvSd__fk?usp=sharing>
+(`word-prediction-output.zip`, folder `output/final/`). It is the final output of the full-corpus run
+(stripes, 13 Dec 2026): 16 part files `part-r-00000` ... `part-r-00015`, 7,534,030 lines in total
 (307 MB uncompressed), sorted by `w1 w2` ascending, then probability descending; every line is
-`w1 w2 w3<TAB>P`. Read the part files in name order to get the global order. `output/final/_N_TOTAL` holds N
-and `output/counters/` the Hadoop counters of the four steps (`_COUNTERS.tsv`).
+`w1 w2 w3<TAB>P`. Read the part files in name order to get the global order. `_N_TOTAL` holds N.
+The submission zip contains `output/counters/`, the Hadoop counters of the four steps (`_COUNTERS.tsv`).
 
 In the stripes cloud run, Step 4 put 95.5% of the records into one part file; the pairs run was balanced (see
-"Step 4 sort balance" in [reports/run-results.md](reports/run-results.md)). The attached part files were therefore re-sorted locally on
+"Step 4 sort balance" in [reports/run-results.md](reports/run-results.md)). The part files on Drive were therefore re-sorted locally on
 14 Dec 2026 with the corrected Step 4 sampler (16 reducers): same 7,534,030 lines, the concatenated bytes are
 identical to the cloud output, and the largest part now holds 8.35% of the records.
-`python3 scripts/verify-output.py` checks the attached output (record count, `N`, order, no duplicates, hashes from
-`reports/final-output-validation.json`); `python3 scripts/test-sort.py` runs the sort regression tests (ties, empty
+After unzipping the Drive file, `python3 scripts/verify-output.py --final <folder>/output/final` checks it (record
+count, `N`, order, no duplicates, hashes from `reports/final-output-validation.json`);
+`python3 scripts/test-sort.py` runs the sort regression tests (ties, empty
 input, unequal input shards, compressed input) against an independent Python sort.
 
 The same output, with the original (unbalanced) part boundaries, is in S3 (it is deleted if the Learner Lab is reset, and the bucket is private to our AWS account):
@@ -212,7 +215,7 @@ s3://word-prediction-gefen-20261207/output/stripes/90dae07f-8d7f-42c3-a575-ab88a
 ```
 
 The pairs run of the same day produced a byte-identical output (concatenated part files; see
-[reports/run-results.md](reports/run-results.md)), so only one copy is attached. The Step 1-3 output and the logs are
+[reports/run-results.md](reports/run-results.md)), so only one copy is provided. The Step 1-3 output and the logs are
 under the same run ID in the bucket (`output/stripes/<run-id>/step1`, `step2`, `step3`, and `logs/<run-id>/`).
 
 ## Reports
