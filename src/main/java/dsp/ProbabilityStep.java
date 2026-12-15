@@ -21,7 +21,18 @@ public class ProbabilityStep {
         long total = CountMetadata.read(conf, paths[1]);
         if (total == 0) throw new IllegalArgumentException("Cannot estimate probabilities with N=0");
         String mainClass = "dsp." + paths[0] + ".Step3Probability";
-        String[] stepArgs = {paths[1], paths[2], paths[3], Long.toString(total)};
+        // Step 3 builds its own Configuration, so hand it the -Dname=value options we received.
+        java.util.List<String> forwarded = new java.util.ArrayList<>();
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            if ("-D".equals(arg) && i + 1 < args.length) {
+                forwarded.add("-D" + args[++i]);
+            } else if (arg.startsWith("-D")) {
+                forwarded.add(arg);
+            }
+        }
+        forwarded.addAll(Arrays.asList(paths[1], paths[2], paths[3], Long.toString(total)));
+        String[] stepArgs = forwarded.toArray(new String[0]);
         System.out.println("N_TOTAL=" + total);
         if (dryRun) {
             System.out.println("STEP3_CLASS=" + mainClass);

@@ -20,3 +20,6 @@ credentials
 .aws/
 
 .DS_Store
+
+# Local documents and summaries (not committed)
+docs/
